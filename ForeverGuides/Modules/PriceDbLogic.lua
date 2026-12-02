@@ -19,6 +19,12 @@ PL.ITEMS_PER_SLICE = 150
 PL.SLICE_DELAY = 0.01
 -- The game allows one full list request per 15 minutes; no answer after the timeout ends the scan.
 PL.SCAN_COOLDOWN = 900
+
+-- Without a full scan of a house, data seen within this many seconds counts as fresh.
+PL.FRESH_NO_SCAN = 86400
+-- A partial sample replaces the stored lowest price when that one is older than this (the offer is
+-- likely sold or expired), even when the sample is higher.
+PL.PARTIAL_REPLACE = 7200
 PL.SCAN_TIMEOUT = 30
 -- Rows of one browse event that are read at most.
 PL.MAX_PASSIVE_ROWS = 1000
@@ -153,18 +159,20 @@ function PL.Passive(items, itemId, price, now)
   return false
 end
 
--- Merge rule of the live capture (browse pages, sell-slot query). A complete snapshot of an item (the
--- whole result set was seen) replaces its values like a scan does (PL.ApplyScan). A partial one (one
--- page of many) only merges: the lowest price drops when the sample is lower, the highest rises when
--- the sample is higher, the median stays (a page is no fair sample). A lowest price older than a day
--- is replaced by the sample, since the old offer may be sold. mx may be nil (a single known price).
-function PL.MergePartial(items, itemId, mn, mx, now)
+-- Merge rule of the live capture (browse pages, search pages, sell-slot query). A complete snapshot of
+-- an item (the whole result set was seen) replaces its values like a scan does (PL.ApplyScan). A
+-- partial one (one page of many) only merges: the lowest price drops when the sample is lower, the
+-- highest rises when the sample is higher, the median stays (a page is no fair sample). The sample
+-- also replaces the lowest price when that one is older than the last full scan (scanAt) or older
+-- than PL.PARTIAL_REPLACE, since the old offer is likely gone. mx may be nil (a single known price).
+function PL.MergePartial(items, itemId, mn, mx, now, scanAt)
   local e = items[itemId]
   if not PL.Valid(e) then
     items[itemId] = { mn = mn, tn = now }
     return
   end
-  if mn < e.mn or now - e.tn > PL.DAY then
+  local stale = now - e.tn > PL.PARTIAL_REPLACE or (finite(scanAt) and e.tn < scanAt)
+  if mn < e.mn or (stale and now >= e.tn) then
     e.mn, e.tn = mn, now
   end
   if finite(e.md) and finite(e.mx) and finite(e.ts) then
@@ -176,9 +184,42 @@ function PL.MergePartial(items, itemId, mn, mx, now)
   end
 end
 
+-- Whether data of this time counts as fresh for a house whose last full scan was at scanAt (0 or nil
+-- without one): at or after the scan, or without a scan within PL.FRESH_NO_SCAN of now.
+function PL.IsFresh(stamp, scanAt, now)
+  if not finite(stamp) or stamp <= 0 then
+    return false
+  end
+  if finite(scanAt) and scanAt > 0 then
+    return stamp >= scanAt
+  end
+  return now - stamp <= PL.FRESH_NO_SCAN
+end
+
+-- The price of PriceDb.Get values for planning, nil when stale. Fresh means the newest time of the
+-- entry (lowest price or scan) passes PL.IsFresh. wantMedian: the median while its own time (scanAt of
+-- the values) is fresh, otherwise the lowest price.
+function PL.FreshPrice(v, scanAt, now, wantMedian)
+  if type(v) ~= "table" or not positiveInt(v.min) then
+    return nil
+  end
+  local stamp = max(finite(v.minAt) and v.minAt or 0, finite(v.scanAt) and v.scanAt or 0)
+  if not PL.IsFresh(stamp, scanAt, now) then
+    return nil
+  end
+  if wantMedian and positiveInt(v.median) and PL.IsFresh(v.scanAt, scanAt, now) then
+    -- A lowest price seen after the median was taken and above it means the cheap offers are gone.
+    if finite(v.minAt) and finite(v.scanAt) and v.minAt > v.scanAt and v.min > v.median then
+      return v.min
+    end
+    return v.median
+  end
+  return v.min
+end
+
 -- Aggregates every item of the buckets (PL.Aggregate) and writes it: complete = the buckets hold the
 -- whole result set of these items. Returns the number of items written.
-function PL.Capture(items, buckets, complete, now)
+function PL.Capture(items, buckets, complete, now, scanAt)
   local n = 0
   for _, id in ipairs(PL.Ids(buckets)) do
     local mn, md, mx = PL.Aggregate(buckets.items[id])
@@ -186,7 +227,7 @@ function PL.Capture(items, buckets, complete, now)
       if complete then
         PL.ApplyScan(items, id, mn, md, mx, now)
       else
-        PL.MergePartial(items, id, mn, mx, now)
+        PL.MergePartial(items, id, mn, mx, now, scanAt)
       end
       n = n + 1
     end

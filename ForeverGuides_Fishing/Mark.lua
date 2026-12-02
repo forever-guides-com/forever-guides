@@ -12,20 +12,20 @@ local Logic = fish.MarkLogic
 local M = {}
 fish.Mark = M
 
-local mark, placedOn, placedGap
+local mark, placedOn, placedGap, placedSize, placedPulse
 
 -- Lets go of the plate: hidden, no anchor, no parent. Safe to call at any time.
 function M.Hide()
   if mark and placedOn ~= nil then
     fish.Game.HideMark(mark)
   end
-  placedOn, placedGap = nil, nil
+  placedOn, placedGap, placedSize, placedPulse = nil, nil, nil, nil
 end
 
 -- Brings the icon in line: shown on the plate of the soft target when `on` and the facts allow it, else
 -- hidden. `force` hangs it on the plate anew (a new soft target on the same plate). Returns true while
 -- the icon is shown.
-function M.Update(on, gap, force)
+function M.Update(on, gap, force, style)
   if not on then
     M.Hide()
     return false
@@ -37,20 +37,27 @@ function M.Update(on, gap, force)
     return false
   end
   local offset = Logic.Offset(gap)
-  if not force and placedOn == facts.plate and placedGap == offset then
+  style = style or { size = Logic.SIZE, pulse = false }
+  if
+    not force
+    and placedOn == facts.plate
+    and placedGap == offset
+    and placedSize == style.size
+    and placedPulse == style.pulse
+  then
     return true
   end
-  mark = mark or g.NewMark(Logic.SIZE, Logic.STRATA)
+  mark = mark or g.NewMark(style.size, Logic.STRATA)
   if not mark then
     return false
   end
-  if not g.PlaceMark(mark, facts.plate, offset, Logic.FALLBACK) then
+  if not g.PlaceMark(mark, facts.plate, offset, Logic.FALLBACK, style) then
     -- Half hung on the plate: let go of it whatever was placed before.
     g.HideMark(mark)
-    placedOn, placedGap = nil, nil
+    placedOn, placedGap, placedSize, placedPulse = nil, nil, nil, nil
     return false
   end
-  placedOn, placedGap = facts.plate, offset
+  placedOn, placedGap, placedSize, placedPulse = facts.plate, offset, style.size, style.pulse
   return true
 end
 

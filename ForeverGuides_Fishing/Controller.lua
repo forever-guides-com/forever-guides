@@ -395,7 +395,7 @@ end
 -- Shows or hides the own icon at the bobber. force hangs it on the plate anew (the soft target changed).
 local function applyMark(force)
   local options = C.Options()
-  Mark.Update(MarkLogic.Wanted(options, state.channeling, blocked ~= nil), options.markOffset, force)
+  Mark.Update(MarkLogic.Wanted(options, state.channeling, blocked ~= nil), options.markOffset, force, MarkLogic.Style(options))
 end
 
 -- Brings the bindings and the borrowed settings in line with the situation.

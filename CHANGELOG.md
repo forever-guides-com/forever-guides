@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.2.0
+
+### Added
+
+- Profession route: Color bars show when each recipe turns yellow, green and grey. Header numbers show spending, vendor return and net.
+- Profession route: Switch between "Only to yellow" and "Cheapest route", plus a comparison of vendor and auction house.
+- Profession route: You can take the route into the shopping list.
+- Profession route: The legacy talent Working Overtime is included.
+- Message planner: Schedule with interval, start and run time, and it survives a UI reload.
+- Message planner: A reminder window sends channels, say and yell on your click, whispers, group and guild automatically if you want.
+- Tooltip: The Forever Guides blocks have their own header and show label and value in two columns.
+- Profession trainers: Recipe prices are saved when you open the trainer and used in the profession route.
+
+### Changed
+
+- Tooltip: The price block is now called "Auction price", so it is clear the values come from the auction house.
+- Spots: The "Show spots on the map" switch is off by default, and choosing spots in the setup turns it on.
+- Enchanting route: The expensive Runed Arcanite Rod is now an option and off by default, and the shopping list offers it.
+- Profession route: Steps show recipe and result icons with tooltips and tell whether the recipe is learned, to buy or in stock.
+- Profession route: Each material shows where it lies, and long names in the overview wrap.
+- Message planner: New layout with the list of all messages on the left and the editor on the right, links, targets and schedule sit behind tabs.
+- Message planner: The recipe list shows the icon and quality color of the crafted item, and hovering shows it as a tooltip.
+- Message planner: Recipes can be inserted as a recipe link or as a link to the crafted item, the choice is saved per character.
+- Auction prices: Prices from your auction house searches update the stored prices, even when newer than the last full scan.
+- Auction prices: All pages of one search count as one result, and an old lowest price is replaced by a newer sample.
+
+### Fixed
+
+- Message planner: Profession, recipe and item links are inserted at the text cursor instead of appended.
+- Message planner: Links from the game with a named color go into the chat unchanged.
+- Message planner: The profession is inserted with the link of the profession window, which is remembered when you open it.
+- Message planner: The "Targets" tab shows its targets and the add button again, it stayed empty.
+- Tooltip: "Sold by" shows vendor names and capital cities (Thunder Bluff, Undercity) in German.
+- Tooltip: "Sold by" shows vendors in two columns, name and zone left, price right without a wrap.
+- Profession route: Required tools such as runed rods count in spending and shopping list.
+- Shopping list: It says whether it shows the standard route or your own route.
+- Shopping list: The surcharge only applies to steps with an uncertain skill gain, so one Arcanite Rod no longer becomes two.
+- Shopping list: Material only counts as crafted by you when you have the profession and know the recipe.
+- Group Finder: Search no longer switches the game's tab, the list is in the panel's Results tab.
+- Group Finder: The "Search failed" note ends with the next answer.
+- Group Finder: Without a category Search is greyed out and the panel says why.
+- Group Finder: Groups without a size limit stay visible.
+- Group Finder: "Only groups that need my role" uses your roles from the listing window while grouped.
+- Group Finder: A reversed level range no longer hides everything, and unreadable entries are shown unfiltered.
+
 ## 1.1.1
 
 ### Changed

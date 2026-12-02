@@ -17,13 +17,22 @@
 -- seen. Older files hold a table { groups, players } of two switches, LB.ShowMode reads both (both on or both off
 -- is "all"). A group is always hidden when it has no free slot, the sum of the three *_REMAINING counts being
 -- above 0 keeps it, a single player is never hidden by that. Unreadable member numbers or counts keep the entry
--- like everywhere else. So do counters that say nothing: all three missing, or all three 0 in a group with fewer
--- members than maxPlayers (a raid whose counters the game does not fill).
+-- like everywhere else. So do counters that say nothing: all three missing, or all three 0 unless the group is
+-- full by a known maxPlayers (a raid whose counters the game does not fill, an activity without a limit).
+--
+-- The mode is also the question the player asks. "groups": I look for a group (own roles state.seek, switch
+-- state.matchRoles, group sizes). "players": I look for players (wanted roles state.want, wanted classes
+-- state.classes). "all": the common filters only. A filter acts only in the modes that show it (LB.SECTIONS), so
+-- nothing hidden in the panel hides a listing.
 --
 -- Matching groups (state.matchRoles, state.seek). state.seek is the set of roles the player searches as (tank,
 -- healer, damage; true = chosen). With the switch on and a role chosen, a group stays only when a chosen role has
 -- a free slot, the rule of Blizzard's HasRemainingSlotsForLocalPlayerRole. Single players are not touched, and an
 -- unreadable counter of a chosen role keeps the entry.
+--
+-- Wanted roles and classes (state.want, state.classes). A single player stays when the leader plays one of the
+-- wanted roles (none wanted = any) and when the class is not switched off. A role or class the game does not tell
+-- keeps the entry.
 --
 -- The dungeon choice (state.categoryID, state.activities) is no result filter: it is the input of the search
 -- (panel and Modules/LfgBrowseSearch.lua). Helpers for it live here because they need no game call.
@@ -49,7 +58,13 @@ LB.CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAG
 LB.MAX_LEVEL = 100
 LB.TEXT_LIMIT = 200
 -- Modes of the kind of listing, in panel order.
-LB.SHOW = { "groups", "players", "all" }
+LB.SHOW = { "players", "groups", "all" }
+-- The filters each mode shows and applies; level, playstyle, text and age are common to all of them.
+LB.SECTIONS = {
+  players = { want = true, class = true, level = true, playstyle = true, text = true, age = true },
+  groups = { match = true, size = true, level = true, playstyle = true, text = true, age = true },
+  all = { size = true, level = true, playstyle = true, text = true, age = true },
+}
 LB.MAX_ACTIVITIES = 200
 -- Panel width in pixels at 100 % font: default, smallest, largest, and the one column mode.
 LB.WIDTH = { base = 600, min = 480, max = 900, single = 280 }
@@ -203,6 +218,15 @@ local function limit(value)
   return type(value) == "number" and value > 0 and value or nil
 end
 
+-- The bounds of the level range, low first: an inverted range (min above max) is swapped, so it never hides all.
+function LB.LevelRange(minimum, maximum)
+  local low, high = limit(minimum), limit(maximum)
+  if low and high and low > high then
+    low, high = high, low
+  end
+  return low, high
+end
+
 -- The mode of a stored value: a mode name, an older table of two switches, anything else is "all".
 function LB.ShowMode(value)
   for _, mode in ipairs(LB.SHOW) do
@@ -224,17 +248,22 @@ end
 -- Ids of the filters that act with this state, in panel order. The free slot rule always acts.
 function LB.Active(state)
   local out = {}
-  if LB.ShowMode(state.show) ~= "all" then
+  local mode = LB.ShowMode(state.show)
+  local shown = LB.SECTIONS[mode]
+  if mode ~= "all" then
     out[#out + 1] = "kind"
   end
   out[#out + 1] = "open"
-  if state.matchRoles == true and #LB.ChosenRoles(state.seek) > 0 then
+  if shown.match and state.matchRoles == true and #LB.ChosenRoles(state.seek) > 0 then
     out[#out + 1] = "match"
   end
-  if #hiddenClasses(state) > 0 then
+  if shown.want and #LB.ChosenRoles(state.want) > 0 then
+    out[#out + 1] = "want"
+  end
+  if shown.class and #hiddenClasses(state) > 0 then
     out[#out + 1] = "class"
   end
-  if restricts(state.sizes, LB.SIZES) then
+  if shown.size and restricts(state.sizes, LB.SIZES) then
     out[#out + 1] = "size"
   end
   if limit(state.levelMin) or limit(state.levelMax) then
@@ -260,7 +289,7 @@ function LB.Needs(state)
   end
   return {
     counts = true, -- the free slot rule always reads them
-    leader = active.class or active.level or false,
+    leader = active.class or active.level or active.want or false,
     activities = active.text or false,
   }
 end
@@ -271,7 +300,16 @@ function LB.Context(state)
   for i, term in ipairs(LB.ParseTerms(state.text)) do
     terms[i] = LB.Plain(term)
   end
-  return { terms = terms, classes = hiddenClasses(state), needs = LB.Needs(state) }
+  local active = {}
+  for _, id in ipairs(LB.Active(state)) do
+    active[id] = true
+  end
+  return {
+    terms = terms,
+    classes = active.class and hiddenClasses(state) or {},
+    needs = LB.Needs(state),
+    active = active,
+  }
 end
 
 -- Predicates: true keeps the entry. An unknown value keeps it too.
@@ -283,19 +321,21 @@ local function slots(rec)
   if not counts then
     return nil
   end
-  local out, known, total = {}, false, 0
+  local out, known, total = {}, 0, 0
   for _, role in ipairs(LB.ROLES) do
     local free = number(counts[LB.ROLE_COUNTS[role]])
     out[role] = free
     if free then
-      known, total = true, total + free
+      known, total = known + 1, total + free
     end
   end
-  if not known then
+  if known == 0 then
     return nil
   end
+  -- All zero says something only for a group that is full by a known capacity; a missing or unlimited
+  -- capacity (0) is room.
   local members, capacity = number(rec.numMembers), number(rec.maxPlayers)
-  if total == 0 and members and capacity and capacity > 0 and members < capacity then
+  if known == #LB.ROLES and total == 0 and not (members and capacity and capacity > 0 and members >= capacity) then
     return nil
   end
   return out
@@ -313,9 +353,9 @@ function LB.ChosenRoles(set)
 end
 
 -- A group needs a free slot for a chosen role. Without the switch, a chosen role or a usable counter it stays.
-local function matching(rec, state)
+local function matching(rec, state, ctx)
   local chosen = LB.ChosenRoles(state.seek)
-  if state.matchRoles ~= true or #chosen == 0 then
+  if not ctx.active.match then
     return true
   end
   local members = number(rec.numMembers)
@@ -332,6 +372,33 @@ local function matching(rec, state)
     end
   end
   return false
+end
+
+-- A single player stays when the leader plays one of the wanted roles. leaderRoles holds one flag per role (the
+-- game's role tables, LB.ROLE_FLAGS); a table without any flag says nothing and keeps the entry.
+local function wanted(rec, state, ctx)
+  if not ctx.active.want then
+    return true
+  end
+  local members = number(rec.numMembers)
+  if members and members > 1 then
+    return true
+  end
+  local roles = list(rec.leaderRoles)
+  if not roles then
+    return true
+  end
+  local known = false
+  for _, role in ipairs(LB.ROLES) do
+    local flag = LB.safe(roles[LB.ROLE_FLAGS[role]])
+    if flag == true then
+      known = true
+      if type(state.want) == "table" and state.want[role] == true then
+        return true
+      end
+    end
+  end
+  return not known
 end
 
 local function classes(rec, _, ctx)
@@ -352,9 +419,9 @@ local function classes(rec, _, ctx)
   return true
 end
 
-local function sizes(rec, state)
+local function sizes(rec, state, ctx)
   local members = number(rec.numMembers)
-  if not members then
+  if not members or not ctx.active.size then
     return true
   end
   return on(state.sizes, math.max(1, math.min(5, math.floor(members))))
@@ -365,7 +432,7 @@ local function leaderLevel(rec, state)
   if not value then
     return true
   end
-  local low, high = limit(state.levelMin), limit(state.levelMax)
+  local low, high = LB.LevelRange(state.levelMin, state.levelMax)
   return not ((low and value < low) or (high and value > high))
 end
 
@@ -449,7 +516,7 @@ local function kind(rec, state)
   return total > 0
 end
 
-local PREDICATES = { kind, matching, classes, sizes, leaderLevel, playstyle, words, age }
+local PREDICATES = { kind, matching, wanted, classes, sizes, leaderLevel, playstyle, words, age }
 
 -- True when the entry stays visible. A missing record, an unreadable one and a failing rule keep the entry.
 function LB.Matches(rec, state, ctx)
@@ -467,11 +534,41 @@ function LB.Matches(rec, state, ctx)
   return true
 end
 
+local function hidden(value)
+  return value ~= nil and LB.safe(value) == nil
+end
+
+-- Whether the record holds a value an active rule needs that the addon may not read (so the rule let the entry
+-- stay unfiltered). A value that is simply absent does not count.
+function LB.Unreadable(rec, ctx)
+  if rec.unreadable == true or hidden(rec.numMembers) or hidden(rec.counts) then
+    return true
+  end
+  local counts = list(rec.counts)
+  for _, role in ipairs(LB.ROLES) do
+    if counts and hidden(counts[LB.ROLE_COUNTS[role]]) then
+      return true
+    end
+  end
+  local active = ctx.active
+  if
+    (active.level and hidden(rec.leaderLevel))
+    or (active.class and hidden(rec.leaderClass))
+    or (active.want and hidden(rec.leaderRoles))
+    or (active.playstyle and hidden(rec.playstyle))
+    or (active.age and hidden(rec.age))
+    or (active.text and (hidden(rec.leaderName) or hidden(rec.activityNames)))
+  then
+    return true
+  end
+  return false
+end
+
 -- ids: result ids in list order. read: a function(id, needs) or a table id -> record. Returns the ids that
--- stay (same order) and { shown, total }.
+-- stay (same order) and { shown, total, unreadable } (unreadable: records a rule could not judge).
 function LB.Run(ids, read, state)
   local ctx = LB.Context(state)
-  local out = {}
+  local out, blind = {}, 0
   for _, id in ipairs(ids) do
     local ok, rec
     if type(read) == "function" then
@@ -482,8 +579,11 @@ function LB.Run(ids, read, state)
     if not ok or LB.Matches(rec, state, ctx) then
       out[#out + 1] = id
     end
+    if not ok or (rec ~= nil and (list(rec) == nil or LB.Unreadable(rec, ctx))) then
+      blind = blind + 1
+    end
   end
-  return out, { shown = #out, total = #ids }
+  return out, { shown = #out, total = #ids, unreadable = blind }
 end
 
 -- Same ids in the same order.
@@ -548,6 +648,13 @@ function LB.Clean(state)
   -- The old role filter (a set of switches that hide) is gone: its values mean nothing for the new choice.
   state.roles = nil
   state.seek = cleanChosen(state.seek, LB.ROLES)
+  state.want = cleanChosen(state.want, LB.ROLES)
+  -- What the player last chose by hand for the side panel; nil = not chosen yet.
+  state.panelOpen = (state.panelOpen == "open" or state.panelOpen == "closed") and state.panelOpen or nil
+  -- The older panel remembered an open panel as `open`; that was a choice by hand too.
+  if state.panelOpen == nil and state.open == true then
+    state.panelOpen = "open"
+  end
   state.matchRoles = state.matchRoles == true
   state.languages = LB.CleanLanguages(state.languages)
   state.sizes = cleanSet(state.sizes, LB.SIZES)
@@ -580,6 +687,9 @@ function LB.Clean(state)
   state.classes = kept
   state.levelMin = cleanLimit(state.levelMin, LB.MAX_LEVEL)
   state.levelMax = cleanLimit(state.levelMax, LB.MAX_LEVEL)
+  if state.levelMin > 0 and state.levelMax > 0 and state.levelMin > state.levelMax then
+    state.levelMin, state.levelMax = state.levelMax, state.levelMin
+  end
   state.text = type(state.text) == "string" and LB.Clip(state.text, LB.TEXT_LIMIT) or ""
   local maxAge = tonumber(state.maxAge) or 0
   local valid = false
@@ -590,26 +700,28 @@ function LB.Clean(state)
   return state
 end
 
--- Keys of the state that are no result filter (search input, the roles the game also holds): they survive
--- "reset filters".
-local KEPT = {
-  open = true,
-  v = true,
-  categoryID = true,
-  activities = true,
-  noActivities = true,
-  width = true,
-  seek = true,
-  languages = true,
+-- Keys of each mode that "reset filters" sets back. The search input (dungeon choice, languages), the roles the
+-- game also holds (seek), the panel (open state, width) and the mode itself survive.
+local RESET_KEYS = {
+  common = { "levelMin", "levelMax", "playstyles", "text", "maxAge" },
+  players = { "want", "classes" },
+  groups = { "matchRoles", "sizes" },
+  all = { "sizes" },
 }
 
--- Back to the default filters; the panel, its dungeon choice and its width stay.
+-- Back to the default filters of the mode that is shown (the common ones and its own); the other modes keep
+-- their choice.
 function LB.Reset(state)
   local defaults = ns.Store.defaults.lfgFilter
-  for key, value in pairs(defaults) do
-    if not KEPT[key] then
-      state[key] = ns.U.copy(value)
-    end
+  local keys = {}
+  for _, key in ipairs(RESET_KEYS.common) do
+    keys[#keys + 1] = key
+  end
+  for _, key in ipairs(RESET_KEYS[LB.ShowMode(state.show)]) do
+    keys[#keys + 1] = key
+  end
+  for _, key in ipairs(keys) do
+    state[key] = ns.U.copy(defaults[key])
   end
   return LB.Clean(state)
 end

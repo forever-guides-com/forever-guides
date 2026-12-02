@@ -20,11 +20,37 @@ ns.AddLocale("deDE", {
 
 local attempted, loaded = false, false
 
+-- Set by the shopping list module: the route options that are switched on, { [key] = true }.
+D.Flags = function()
+  return {}
+end
+
+-- The resolved copy of a route is kept per raw route and flag set, so the steps stay the same tables.
+local resolved = setmetatable({}, { __mode = "k" })
+
+local function flagKey(flags)
+  local keys = {}
+  for k, v in pairs(flags) do
+    if v == true then
+      keys[#keys + 1] = k
+    end
+  end
+  table.sort(keys)
+  return table.concat(keys, ",")
+end
+
 local function route(slug)
   local all = rawget(ns, "ProfessionData")
   local data = type(all) == "table" and type(slug) == "string" and all[slug] or nil
   if type(data) == "table" and type(data.steps) == "table" then
-    return data
+    local flags = D.Flags()
+    local key = flagKey(flags)
+    local hit = resolved[data]
+    if not hit or hit.key ~= key then
+      hit = { key = key, data = ns.ProfessionRouteLogic.Resolve(data, flags) }
+      resolved[data] = hit
+    end
+    return hit.data
   end
 end
 

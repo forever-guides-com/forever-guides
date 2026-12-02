@@ -349,6 +349,16 @@ function Consent.Choice(fn, dir, aud)
   return nil
 end
 
+-- Switches send and receive of the group on from an explicit click (start or join of a contest). The caller asks
+-- the player first. Returns true when both flags are on afterwards.
+function Consent.EnableGroup(fn)
+  local ok = true
+  for _, dir in ipairs(Consent.DIRECTIONS) do
+    ok = Consent.Set(fn, dir, "group", true, "user") and ok
+  end
+  return ok
+end
+
 -- True unless the player switched it off. For the same few paths as Choice.
 function Consent.OnUnlessOff(fn, dir, aud)
   return lookup(fn, dir, aud) ~= nil and Consent.Choice(fn, dir, aud) ~= false
@@ -686,6 +696,7 @@ local BUILT_IN = {
   { "chatPeer", { "extras" }, { "chat" } },
   { "teamChat", { "teams" }, { "chat" } },
   { "versionCheck", { "version" }, { "group", "guild" } },
+  { "fishContest", { "catches" }, { "group", "guild" } },
   -- Placeholder for a later layer network, nothing uses it yet.
   { "layer", { "layer" }, { "world" } },
 }

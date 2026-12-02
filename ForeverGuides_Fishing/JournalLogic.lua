@@ -9,8 +9,8 @@ end
 local J = {}
 fish.JournalLogic = J
 
-J.FISH_SORTS = { "name", "count", "last", "places" }
-J.PLACE_SORTS = { "name", "count", "last", "kinds" }
+J.FISH_SORTS = { "name", "count", "value", "last", "places" }
+J.PLACE_SORTS = { "name", "count", "value", "last", "kinds" }
 
 -- Search -----------------------------------------------------------------------------------------------------------
 
@@ -210,13 +210,23 @@ local function order(rows, sort, field)
   end)
 end
 
-local FISH_FIELD = { count = "n", last = "last", places = "places" }
-local PLACE_FIELD = { count = "n", last = "last", kinds = "kinds" }
+local FISH_FIELD = { count = "n", value = "value", last = "last", places = "places" }
+local PLACE_FIELD = { count = "n", value = "value", last = "last", kinds = "kinds" }
+
+-- What `count` pieces of an item are worth by a price function (copper per piece), nil without a known price.
+function J.Value(price, id, count)
+  local unit = type(price) == "function" and price(id) or nil
+  if type(unit) ~= "number" or unit <= 0 then
+    return nil
+  end
+  return unit * count
+end
 
 -- Fish --------------------------------------------------------------------------------------------------------------
 
 -- The fish of a ledger as rows. opts: query (text), sort (one of J.FISH_SORTS), place (a place key: only fish
--- caught there, n counts that place), names = { item = function(id), place = function(key) }.
+-- caught there, n counts that place), names = { item = function(id), place = function(key) }, price = function(id)
+-- -> copper per piece or nil (adds value = n * price, nil while the price is unknown).
 function J.Fish(ledger, opts)
   opts = opts or {}
   local words = J.Words(opts.query)
@@ -256,6 +266,7 @@ function J.Fish(ledger, opts)
           last = at and at.last or item.last,
           best = at and at.best or item.best,
           places = places,
+          value = J.Value(opts.price, id, at and at.n or item.n),
           top = top,
           topName = top and placeName(ledger, top, opts.names) or nil,
           fold = J.Fold(name or unknownName()),
@@ -324,16 +335,21 @@ end
 
 -- Places -----------------------------------------------------------------------------------------------------------
 
--- The places of a ledger as rows. opts: query (place name or a fish caught there), sort (J.PLACE_SORTS), names.
+-- The places of a ledger as rows. opts: query (place name or a fish caught there), sort (J.PLACE_SORTS), names,
+-- price (as J.Fish: value = what the fish caught there are worth, nil while no price is known).
 function J.Places(ledger, opts)
   opts = opts or {}
   local words = J.Words(opts.query)
-  local fishAt = {}
+  local fishAt, valueAt = {}, {}
   for id, item in pairs(ledger.items) do
-    for key in pairs(item.zones) do
+    for key, at in pairs(item.zones) do
       local list = fishAt[key] or {}
       fishAt[key] = list
       list[#list + 1] = J.Fold(itemName(item, id, opts.names) or "")
+      local value = J.Value(opts.price, id, at.n)
+      if value then
+        valueAt[key] = (valueAt[key] or 0) + value
+      end
     end
   end
   local rows = {}
@@ -353,6 +369,7 @@ function J.Places(ledger, opts)
         -- The catch rate itself is the length of the bar, 100 % is a full bar.
         bar = J.Rate(zone.hits, zone.casts),
         last = zone.last,
+        value = valueAt[key],
         kinds = #list,
         fold = J.Fold(name or "?"),
         sortKey = key,

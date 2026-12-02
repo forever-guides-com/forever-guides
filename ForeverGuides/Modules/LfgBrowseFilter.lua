@@ -40,6 +40,8 @@ local installed, applying, paused, dirty, noticed = false, false, false, false, 
 local pending = false -- an install timer is running
 local searched = false -- the game answered a search
 local counts = { shown = 0, total = 0 }
+local passed = {} -- ids that pass the rules in the last pass (the own list of the panel shows them)
+local viewing = false -- the panel's own list is on screen, so it follows the updates of the listings
 local activityNames, activityLimits = {}, {}
 
 local function browseFrame()
@@ -100,7 +102,21 @@ end
 
 -- { shown, total } of the last pass.
 function H.Counts()
-  return { shown = counts.shown, total = counts.total }
+  return { shown = counts.shown, total = counts.total, unreadable = counts.unreadable or 0 }
+end
+
+-- The ids that passed the last pass, in the order of the game's list.
+function H.Ids()
+  local out = {}
+  for i, id in ipairs(passed) do
+    out[i] = id
+  end
+  return out
+end
+
+-- The panel's own list is shown or hidden: it follows LFG_LIST_SEARCH_RESULT_UPDATED even with the game's tab hidden.
+function H.SetViewing(on)
+  viewing = on == true
 end
 
 local function copy(list)
@@ -213,7 +229,16 @@ local function read(id, needs)
     return nil
   end
   local rec = {}
-  local info = Guard.Safe(call(api.GetSearchResultInfo, id))
+  -- A whole answer the guard hides marks the record; the rules then keep it and the panel counts it.
+  local function readable(...)
+    local answer = call(...)
+    local value = Guard.Safe(answer)
+    if value == nil and answer ~= nil then
+      rec.unreadable = true
+    end
+    return value
+  end
+  local info = readable(api.GetSearchResultInfo, id)
   if type(info) == "table" then
     rec.numMembers, rec.age, rec.playstyle, rec.leaderName =
       info.numMembers, info.age, info.generalPlaystyle, info.leaderName
@@ -225,9 +250,16 @@ local function read(id, needs)
     end
   end
   if needs.leader then
-    local leader = Guard.Safe(call(api.GetSearchResultLeaderInfo, id))
+    local leader = readable(api.GetSearchResultLeaderInfo, id)
     if type(leader) == "table" then
       rec.leaderClass, rec.leaderLevel, rec.leaderRoles = leader.classFilename, leader.level, leader.lfgRoles
+    end
+    -- A solo player's roles are the ones of the member entry, as in Blizzard's own row.
+    if type(info) == "table" and Guard.Safe(info.numMembers) == 1 then
+      local member = readable(api.GetSearchResultPlayerInfo, id, 1)
+      if type(member) == "table" and Guard.Safe(member.lfgRoles) ~= nil then
+        rec.leaderRoles = member.lfgRoles
+      end
     end
   end
   if needs.counts then
@@ -277,25 +309,24 @@ local function fail(browse, err)
   pcall(browse.UpdateResults, browse)
   applying = false
   counts = { shown = #list, total = #list }
+  passed = copy(list)
   ns.Notify(L["lfgb.paused"], "warning")
   changed()
 end
 
--- In a group only the assigned role counts for "matching groups": the state the rules see then carries it.
+-- "Matching groups" uses the roles of the game's own role selection (as Blizzard's list does), the state the rules
+-- see then carries them.
 local function effective(state)
   local roles = ns.LfgRoles
-  if not roles then
-    return state
-  end
-  local shown, grouped = roles.Shown()
-  if not grouped then
+  local seek = roles and roles.SeekRoles()
+  if not seek then
     return state
   end
   local view = {}
   for key, value in pairs(state) do
     view[key] = value
   end
-  view.seek = shown
+  view.seek = seek
   return view
 end
 
@@ -318,6 +349,7 @@ function H.Apply()
   else
     ids, counts = live, { shown = #live, total = #live }
   end
+  passed = copy(ids)
   changed()
   if not H.REDRAW or not drawable(browse) or LB.Same(ids, browse.results) then
     return
@@ -339,6 +371,7 @@ function H.Clear()
   end
   raw = {}
   counts = { shown = 0, total = 0 }
+  passed = {}
   if Guard.Blocked() then
     dirty = true
     return
@@ -452,7 +485,7 @@ ns.On("LFG_LIST_SEARCH_RESULT_UPDATED", function()
   end
   ns.Debounce("lfg-browse-reapply", REAPPLY_DELAY, function()
     local browse = browseFrame()
-    if browse and browse:IsVisible() then
+    if browse and (viewing or browse:IsVisible()) then
       H.Apply()
     end
   end)

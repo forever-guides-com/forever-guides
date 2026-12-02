@@ -82,6 +82,7 @@ function V.Build(data)
       local entry = {
         npc = npc,
         name = row[1],
+        nameDe = type(row[9]) == "string" and row[9] ~= "" and row[9] ~= row[1] and row[9] or nil,
         map = row[2],
         x = x / 100,
         y = y / 100,
@@ -181,7 +182,7 @@ function V.AddMounts(index, mounts)
   return index
 end
 
--- Name of a vendor in the active language (the data names are English, mount vendors also carry German).
+-- Name of a vendor in the active language (the data names are English, most rows also carry the German name).
 function V.Name(entry)
   return ns.GetActiveLocale() == "deDE" and entry.nameDe or entry.name
 end
@@ -282,7 +283,23 @@ function V.SellerText(seller, ctx)
     .. notes(seller.offer)
 end
 
--- Tooltip lines of the sellers: the header, up to MAX_SELLERS lines, "and n more". nil without a seller.
+-- Grey for the zone and notes in the left column of a seller row.
+local MUTED = "|cff8c8c8c%s|r"
+
+-- Two-column row of one seller: left "Name (Zone) (notes)" with the zone grey, right the price; text is
+-- the one-line form for tooltips without a second column.
+function V.SellerRow(seller, ctx)
+  local zone = ctx.zone(seller.vendor) or "?"
+  local extra = string.format(MUTED, "(" .. zone .. ")" .. notes(seller.offer))
+  return {
+    left = V.Name(seller.vendor) .. " " .. extra,
+    right = V.PriceText(seller.offer, ctx.money),
+    text = V.SellerText(seller, ctx),
+  }
+end
+
+-- Tooltip lines of the sellers: the header text, up to MAX_SELLERS seller rows (V.SellerRow), the text
+-- "and n more". nil without a seller.
 function V.Lines(sellers, ctx)
   if #sellers == 0 then
     return nil
@@ -293,7 +310,7 @@ function V.Lines(sellers, ctx)
       lines[#lines + 1] = string.format(ns.L["vendor.more"], #sellers - V.MAX_SELLERS)
       break
     end
-    lines[#lines + 1] = V.SellerText(seller, ctx)
+    lines[#lines + 1] = V.SellerRow(seller, ctx)
   end
   return lines
 end

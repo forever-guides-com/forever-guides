@@ -792,7 +792,8 @@ end
 -- replacement of the game function).
 local SELL_RETRY, SELL_RETRIES, SELL_TIMEOUT, SELL_REPEAT, FOREIGN_QUIET, POST_WINDOW = 0.5, 20, 8, 30, 1.5, 10
 
-local live = { sell = nil, sending = false, foreignAt = -1000, lastName = nil, lastAt = -1000, slot = nil }
+local live =
+  { search = nil, sell = nil, sending = false, foreignAt = -1000, lastName = nil, lastAt = -1000, slot = nil }
 local hooked = false
 
 function P.LiveEnabled()
@@ -835,10 +836,15 @@ local function bucketRows(buckets, rows)
   end
 end
 
+local function scanTime(h)
+  local at = type(h.scan) == "table" and h.scan.at
+  return readable(at) and at or 0
+end
+
 local function writeBuckets(buckets, complete)
   local key = recordKey()
   local h = key and houseData(key)
-  if h and PL.Capture(h.items, buckets, complete, now()) > 0 then
+  if h and PL.Capture(h.items, buckets, complete, now(), scanTime(h)) > 0 then
     trimIfFull(h)
     touched()
   end
@@ -928,6 +934,23 @@ local function onListUpdate()
     return
   end
   local buckets = PL.NewBuckets()
+  local search = live.search
+  if total > batch and search and search.page then
+    -- The pages the player flipped through in one search add up: once every page is held the result
+    -- set is complete and replaces the values like a scan.
+    search.pages[search.page] = rows
+    local pages = math.ceil(total / PL.PAGE_SIZE)
+    local all = pages <= PL.MAX_QUERY_PAGES
+    for p = 0, pages - 1 do
+      all = all and search.pages[p] ~= nil
+    end
+    if all then
+      for p = 0, pages - 1 do
+        bucketRows(buckets, search.pages[p])
+      end
+      return writeBuckets(buckets, true)
+    end
+  end
   bucketRows(buckets, rows)
   writeBuckets(buckets, total <= batch)
 end
@@ -981,10 +1004,29 @@ local function onInfoMessage(_, _, message)
   local key = P.LiveEnabled() and clock() - p.at <= POST_WINDOW and recordKey()
   local h = key and houseData(key)
   if h then
-    PL.MergePartial(h.items, p.id, p.unit, nil, now())
+    PL.MergePartial(h.items, p.id, p.unit, nil, now(), scanTime(h))
     trimIfFull(h)
     touched()
   end
+end
+
+-- Remembers the page of the player's search; another query (any argument besides the page differs)
+-- or page 0 starts a new search. Arguments: name, minLevel, maxLevel, page, ... (classic list API).
+local function trackSearch(...)
+  local args = { ... }
+  local page = args[4]
+  args[4] = nil
+  local key = {}
+  for i = 1, 12 do
+    key[i] = readable(args[i]) and tostring(args[i]) or "?"
+  end
+  key = table.concat(key, "")
+  local s = live.search
+  if not (s and s.key == key) or page == 0 then
+    s = { key = key, pages = {} }
+    live.search = s
+  end
+  s.page = readable(page) and page >= 0 and page or nil
 end
 
 -- Post-hooks only (they run after the game function and cannot taint it), installed once.
@@ -995,10 +1037,11 @@ local function installHooks()
   end
   hooked = true
   if type(rawget(_G, "QueryAuctionItems")) == "function" then
-    pcall(hook, "QueryAuctionItems", function()
+    pcall(hook, "QueryAuctionItems", function(...)
       if not live.sending then
         live.foreignAt = clock()
         dropSell()
+        trackSearch(...)
       end
     end)
   end
@@ -1027,6 +1070,7 @@ end
 
 local function closed()
   state.open, state.house = false, nil
+  live.search = nil
   dropSell()
   if active() then
     fail(state.scan, "closed")

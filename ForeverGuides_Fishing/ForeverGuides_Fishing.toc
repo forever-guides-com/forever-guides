@@ -5,7 +5,7 @@
 ## Notes-deDE: Auswerfen und Einholen mit einer Taste oder einem Doppelklick, lauterer Ton, ausgeblendete Namen und automatisches Plündern beim Angeln. Standardmäßig aus.
 ## Author: Wosande
 ## IconTexture: Interface\AddOns\ForeverGuides\Media\Logo.png
-## Version: 1.1.1
+## Version: 1.2.0
 ## Dependencies: ForeverGuides
 ## DefaultState: disabled
 ## LoadOnDemand: 1
@@ -35,16 +35,34 @@ CatchRules.lua
 JournalLogic.lua
 FishUses.lua
 FishingPlaces.lua
+FishPools.lua
+FishingQuests.lua
 PlacesLogic.lua
+FishLogic.lua
+SkillLogic.lua
+StatsLogic.lua
+GoalsLogic.lua
+EventsLogic.lua
 Uses.lua
 FishNames.lua
 Game.lua
+Price.lua
 Mark.lua
 Controller.lua
 Recorder.lua
+ContestLogic.lua
+ContestStore.lua
+ContestComm.lua
 JournalDetail.lua
-JournalView.lua
-PlacesView.lua
+Hub.lua
+EventCard.lua
+TabPlaces.lua
+TabOverview.lua
+TabStats.lua
+Tracker.lua
+Recap.lua
+Alerts.lua
+TabJournal.lua
+TabContest.lua
 Card.lua
-Page.lua
 Hook.lua

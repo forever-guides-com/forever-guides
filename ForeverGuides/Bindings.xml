@@ -89,4 +89,10 @@
   <Binding name="FOREVERGUIDES_FISHING_CAST" category="BINDING_HEADER_FOREVERGUIDES">
     ForeverGuides.KeyBindings.Fishing()
   </Binding>
+  <Binding name="FOREVERGUIDES_FISHING_PAGE" category="BINDING_HEADER_FOREVERGUIDES">
+    ForeverGuides.KeyBindings.FishingPage()
+  </Binding>
+  <Binding name="FOREVERGUIDES_FISHING_TRACKER" category="BINDING_HEADER_FOREVERGUIDES">
+    ForeverGuides.KeyBindings.FishingTracker()
+  </Binding>
 </Bindings>

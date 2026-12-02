@@ -89,6 +89,16 @@ function F.Notify()
   changed()
 end
 
+-- Setup hook: a category switched on there needs the world map master too, which ships off.
+function F.EnableMaps()
+  local gather = section()
+  local anyOn = gather.herbs == true or gather.mining == true or gather.treasure == true or gather.schools == true
+  if anyOn and gather.worldmap ~= true then
+    ns.Store.set("settings.gather.worldmap", true)
+  end
+  changed()
+end
+
 -- Items of the data that belong to the profession (nil: all of them), as a list of ids.
 local function idsOf(data, prof)
   local ids = {}

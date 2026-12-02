@@ -23,10 +23,29 @@ O.TOGGLES = {
   "autoLoot",
 }
 
+-- Style of the own icon: off by default, only used while the own icon is on. Not part of TOGGLES, it
+-- needs no soft target of its own.
+O.MARK_STYLE = { "bobberPulse" }
+
 -- Switches that are on by default and need no binding or setting of the game: the catch journal only
 -- listens to events. They are not part of TOGGLES, so "every function is off" keeps meaning the
 -- functions that act on the game.
 O.RECORD = { "recordCatches" }
+
+-- Switches of the fishing page, all off by default and no game setting either: the catch recap popup, the
+-- floating tracker (shown, and shown on its own while fishing).
+O.HUB = { "recapPopup", "trackerShown", "trackerAuto" }
+
+-- What the value of a catch is counted in: the vendor price or the auction price.
+O.VALUE_SOURCES = { vendor = true, ah = true }
+
+-- The window of the Stranglethorn Fishing Extravaganza, whole numbers: the weekday (1 Sunday to 7 Saturday), the
+-- hour it starts at realm time and its length in minutes. The defaults are the Sunday 14:00 to 16:00 of the game.
+O.EVENT = {
+  eventWeekday = { min = 1, max = 7, default = 1 },
+  eventHour = { min = 0, max = 23, default = 14 },
+  eventMinutes = { min = 15, max = 480, default = 120 },
+}
 
 -- Slider limits. The step is also the grid a stored value snaps to.
 O.SLIDERS = {
@@ -37,6 +56,8 @@ O.SLIDERS = {
   -- Pixels of the own bobber icon below the name plate anchor of the bobber. The default is derived from
   -- the gap measured for the gathering sparkles at the same anchor, the player tunes it in the game.
   markOffset = { min = -200, max = 40, step = 5, default = -60, decimals = 0 },
+  -- Size of the own icon in pixels while it pulses.
+  markSize = { min = 24, max = 96, step = 4, default = 48, decimals = 0 },
 }
 
 O.DEFAULTS = {
@@ -49,13 +70,22 @@ O.DEFAULTS = {
   hideNames = false,
   hideBobberIcon = false,
   bobberMark = false,
+  bobberPulse = false,
   autoLoot = false,
   recordCatches = true,
+  recapPopup = false,
+  trackerShown = false,
+  trackerAuto = false,
+  valueSource = "vendor",
+  eventWeekday = O.EVENT.eventWeekday.default,
+  eventHour = O.EVENT.eventHour.default,
+  eventMinutes = O.EVENT.eventMinutes.default,
   doubleClickTime = O.SLIDERS.doubleClickTime.default,
   recastPause = O.SLIDERS.recastPause.default,
   soundVolume = O.SLIDERS.soundVolume.default,
   effectVolume = O.SLIDERS.effectVolume.default,
   markOffset = O.SLIDERS.markOffset.default,
+  markSize = O.SLIDERS.markSize.default,
 }
 
 local IS_TOGGLE = {}
@@ -63,6 +93,12 @@ for _, id in ipairs(O.TOGGLES) do
   IS_TOGGLE[id] = true
 end
 for _, id in ipairs(O.RECORD) do
+  IS_TOGGLE[id] = true
+end
+for _, id in ipairs(O.HUB) do
+  IS_TOGGLE[id] = true
+end
+for _, id in ipairs(O.MARK_STYLE) do
   IS_TOGGLE[id] = true
 end
 
@@ -87,9 +123,19 @@ function O.CleanValue(id, value)
     end
     return nil
   end
+  if id == "valueSource" then
+    return O.VALUE_SOURCES[value] and value or nil
+  end
   local def = O.SLIDERS[id]
   if def then
     return snap(def, value)
+  end
+  local event = O.EVENT[id]
+  if event then
+    if type(value) ~= "number" or value ~= math.floor(value) or value < event.min or value > event.max then
+      return nil
+    end
+    return value
   end
   return nil
 end
@@ -135,4 +181,9 @@ end
 -- click). The game icon is switched off for it while the line is out.
 function O.MarkOn(options)
   return options.bobberMark == true and O.NeedsSoftTarget(options)
+end
+
+-- True when the bigger, pulsing icon is on: it only exists with the own icon.
+function O.PulseOn(options)
+  return options.bobberPulse == true and O.MarkOn(options)
 end

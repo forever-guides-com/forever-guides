@@ -293,6 +293,10 @@ ST.TABS = {
   { page = "guild", key = "guild.tab.guild", route = "guild" },
   { page = "calc", key = "calcui.history", route = "calc" },
   { page = "calc", key = "calcui.memory", route = "calc" },
+  { page = "professionroute", key = "profplan.source.personal", route = "professionroute" },
+  { page = "professionroute", key = "profplan.source.standard", route = "professionroute" },
+  { page = "professionroute", key = "profplan.mode.yellow", route = "professionroute" },
+  { page = "professionroute", key = "profplan.mode.cheapest", route = "professionroute" },
 }
 
 -- Files that build a tab strip without being a page tab (windows and panels) or whose tabs are added above.
@@ -309,6 +313,8 @@ ST.TAB_FILES = {
   ["CalcSide.lua"] = "calc",
   ["InstancesPage.lua"] = "instances",
   ["GuildPage.lua"] = "guild",
+  ["ProfessionPlanView.lua"] = "professionroute",
+  ["MessagePlanPage.lua"] = false,
   ["DungeonWorldMap.lua"] = false,
   ["LfgFilterPanel.lua"] = false,
   ["LfgPanelDock.lua"] = false,

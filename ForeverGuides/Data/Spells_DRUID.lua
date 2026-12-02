@@ -1,4 +1,4 @@
--- Generated data, do not edit. Data as of 2026-11-13.
+-- Generated data, do not edit. Data as of 2026-11-24.
 -- Spell catalog of DRUID: one entry per rank.
 local _, ns = ...
 ns.Data = ns.Data or {}
@@ -965,13 +965,6 @@ ns.Data.Spells.DRUID = {
     sup=17054,
   },
   {
-    fid=136096,
-    i="spell_nature_starfall",
-    id=16821,
-    k="talent",
-    n={de="Verbessertes Mondfeuer",en="Improved Moonfire"},
-  },
-  {
     fid=136085,
     i="spell_nature_resistnature",
     id=17074,
@@ -1032,13 +1025,6 @@ ns.Data.Spells.DRUID = {
     id=17123,
     k="talent",
     n={de="Verbesserte Gelassenheit",en="Improved Tranquility"},
-  },
-  {
-    fid=136006,
-    i="spell_nature_abolishmagic",
-    id=16814,
-    k="talent",
-    n={de="Verbesserter Zorn",en="Improved Wrath"},
   },
   {
     fid=136048,
@@ -1324,6 +1310,13 @@ ns.Data.Spells.DRUID = {
     n={de="Zermalmen",en="Maul"},
     rk=7,
     sup=9880,
+  },
+  {
+    fid=136096,
+    i="spell_nature_starfall",
+    id=16821,
+    k="talent",
+    n={de="Verbessertes Mondfeuer",en="Moon and Stars"},
   },
   {
     fid=136096,
@@ -2454,6 +2447,13 @@ ns.Data.Spells.DRUID = {
     n={de="Sternenfeuer",en="Starfire"},
     rk=7,
     sup=9876,
+  },
+  {
+    fid=136006,
+    i="spell_nature_abolishmagic",
+    id=16814,
+    k="talent",
+    n={de="Verbesserter Zorn",en="Starlight Wrath"},
   },
   {
     c={"DRUID","HUNTER","MAGE","PRIEST","SHAMAN","WARLOCK","WARRIOR"},

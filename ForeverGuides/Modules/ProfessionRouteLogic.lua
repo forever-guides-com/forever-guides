@@ -113,6 +113,32 @@ local function stepsOf(data)
   return type(data) == "table" and type(data.steps) == "table" and data.steps or {}
 end
 
+-- Optional steps: a step with opt = "key" only counts when flags[key] is set, its replacement with
+-- alt = "key" only when it is not. Returns data itself without such steps, else a copy with the
+-- matching steps and opts = { [key] = true } for the keys the route offers.
+function R.Resolve(data, flags)
+  flags = type(flags) == "table" and flags or {}
+  local steps, offered, any = {}, {}, false
+  for _, step in ipairs(stepsOf(data)) do
+    local key = step.opt or step.alt
+    if key then
+      any, offered[key] = true, true
+    end
+    if (step.opt == nil or flags[step.opt] == true) and (step.alt == nil or flags[step.alt] ~= true) then
+      steps[#steps + 1] = step
+    end
+  end
+  if not any then
+    return data
+  end
+  local out = {}
+  for k, v in pairs(data) do
+    out[k] = v
+  end
+  out.steps, out.opts = steps, offered
+  return out
+end
+
 -- The skill a route starts at without an own skill: the start of its first step, at least 1.
 function R.StartSkill(data)
   local first = stepsOf(data)[1]
@@ -240,17 +266,27 @@ end
 function R.Needs(data, from, to, opts)
   opts = opts or {}
   local pct = R.Surcharge(opts.surcharge)
-  local raw, order = {}, {}
+  -- The surcharge only covers bad luck while skilling: a step that gives a point per craft (crafts <=
+  -- points of the step) or is made once (tools such as rods) is exact, so only the uncertain steps count
+  -- into `risky` and carry the surcharge.
+  local raw, risky, order = {}, {}, {}
   for _, e in ipairs(R.Range(data, from, to)) do
     local mats = (not opts.steps or opts.steps[e.i]) and e.step.mats or nil
+    local total = tonumber(e.step.crafts) or 0
+    local points = (tonumber(e.step.to) or 0) - (tonumber(e.step.from) or 0)
+    local exact = total <= 1 or total <= points
     for _, m in ipairs(type(mats) == "table" and mats or {}) do
       local id, qty = tonumber(m[1]), tonumber(m[2])
       if id and qty and qty > 0 then
         if not raw[id] then
-          raw[id] = 0
+          raw[id], risky[id] = 0, 0
           order[#order + 1] = id
         end
-        raw[id] = raw[id] + e.crafts * qty
+        if exact then
+          raw[id] = raw[id] + e.crafts * qty
+        else
+          risky[id] = risky[id] + e.crafts * qty
+        end
       end
     end
   end
@@ -259,7 +295,7 @@ function R.Needs(data, from, to, opts)
   for _, id in ipairs(order) do
     local info = item(data, id)
     -- Whole numbers only: n * (100 + pct) / 100 has no float noise for integers.
-    local need = math.ceil(raw[id] * (100 + pct) / 100)
+    local need = raw[id] + math.ceil(risky[id] * (100 + pct) / 100)
     local have = math.min(need, math.max(0, math.floor(tonumber(stock[id]) or 0)))
     local qty = need - have
     if qty > 0 then

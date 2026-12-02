@@ -16,6 +16,16 @@ for i, rank in ipairs(P.RANKS) do
   RANK_INDEX[rank] = i
 end
 
+-- Expert of the secondary professions is a book, artisan a quest; the entries that carry them
+-- (`inf`) are book sellers and quest givers, not trainers.
+local SECONDARY_SOURCE = { expert = "book", artisan = "quest" }
+local SECONDARY = { cooking = true, fishing = true, ["first-aid"] = true }
+
+-- "book", "quest" or nil: what an inferred expert or artisan rank of a secondary profession really is.
+function P.RankSource(entry, rank)
+  return entry.inf and SECONDARY[entry.slug] and SECONDARY_SOURCE[rank] or nil
+end
+
 local FACTION_ORDER = { A = 1, H = 2, N = 3 }
 
 -- Two entries are the same trainer when a position of the route data lies this close (percent).

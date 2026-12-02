@@ -1,6 +1,6 @@
 -- Rare enemy pins on Blizzard's world map (WorldMapFrame), from DataApi.RaresForMap: a zone map shows one
--- symbol per rare (its main point). Hovering one opens the rare card as a preview, a left click pins it
--- (RareCard.lua); while a card is open, the other spawn points of that rare on the map appear as smaller, dimmer,
+-- symbol per rare (its main point). A left click opens the rare card (RareCard.lua), hovering only highlights
+-- the pin; a second click closes it again. While a card is open, the other spawn points of that rare on the map appear as smaller, dimmer,
 -- non-interactive symbols and vanish with the card. A rare not seen yet is tinted red and marked with "!".
 -- Like WorldMapFlightPins it only hooks Blizzard's map and keeps its pins as children of the canvas.
 -- The settings are rares (main switch) and rareMapPins; the list of places and the symbol are chosen in RareLogic.lua.
@@ -65,10 +65,6 @@ local function drawOthers()
   hideOthers(#points + 1)
 end
 
-local function onEnter(pin)
-  ns.RareCard.Show(pin, pin.rare, pin.id)
-end
-
 local function onClick(pin)
   ns.RareCard.Pin(pin, pin.rare, pin.id)
 end
@@ -82,7 +78,7 @@ local function newPin(canvas)
   pin.mark = ns.RareCard.NewMark(pin, pin.icon)
   pin.rareSource = "map"
   pin:RegisterForClicks("LeftButtonUp")
-  pin:SetScript("OnEnter", onEnter)
+  pin:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   pin:SetScript("OnClick", onClick)
   return pin
 end

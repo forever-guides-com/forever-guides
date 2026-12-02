@@ -12,7 +12,7 @@
 --
 -- API (ns.RareCard):
 --   Show(owner, rare [, id])  preview of a rare (an entry of Data/Rares.lua) next to the owner frame; id = npc id
---   Pin(owner, rare [, id])   the same, pinned (replaces a pinned card)
+--   Pin(owner, rare [, id])   the same, pinned (replaces a pinned card; the same pin again closes it)
 --   Hide()                    hides the card (and unpins) at once
 --   Check()                   hides the card when its owner is gone or shows another rare now
 --   IsPinned(), Frame()       state; Frame is nil until the first Show
@@ -600,5 +600,9 @@ function RC.Show(owner, rare, id)
 end
 
 function RC.Pin(owner, rare, id)
+  if card and card.pinned and card:IsShown() and card.owner == owner and card.rare == rare then
+    RC.Hide()
+    return
+  end
   open(owner, rare, id, true)
 end

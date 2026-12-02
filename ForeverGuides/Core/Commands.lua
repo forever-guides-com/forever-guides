@@ -360,12 +360,12 @@ add({
 add({
   id = "fishing",
   area = "tools",
-  example = { en = "/fg fishing journal", de = "/fg angeln journal" },
+  example = { en = "/fg fishing places", de = "/fg angeln plätze" },
   public = true,
   names = { "angeln", "fishing" },
-  usage = "/fg angeln [status|journal]",
-  page = "settings",
-  control = "subaddon.fishing.title",
+  usage = "/fg angeln [übersicht|plätze|journal|statistik|wettbewerb|status]",
+  page = "fishing",
+  control = "page.fishing",
 })
 add({
   id = "fenster",
@@ -800,6 +800,7 @@ C.PAGE_AREA = {
   loot = "character",
   guild = "guild",
   contacts = "guild",
+  messageplan = "guild",
   notes = "tools",
   drawings = "tools",
   calc = "tools",
@@ -872,6 +873,8 @@ C.bindings.FOREVERGUIDES_FARMHUD_ZOOM_OUT = { page = "settings", control = "farm
 C.bindings.FOREVERGUIDES_FARMHUD_BIGGER = { page = "settings", control = "farmhud.set.scale" }
 C.bindings.FOREVERGUIDES_FARMHUD_SMALLER = { page = "settings", control = "farmhud.set.scale" }
 C.bindings.FOREVERGUIDES_FISHING_CAST = { page = "settings", control = "subaddon.fishing.title" }
+C.bindings.FOREVERGUIDES_FISHING_PAGE = { page = "fishing", control = "page.fishing" }
+C.bindings.FOREVERGUIDES_FISHING_TRACKER = { page = "fishing", control = "page.fishing" }
 
 local EN = {}
 local DE = {}
@@ -987,8 +990,8 @@ desc(
 )
 desc(
   "fishing",
-  "Opens the settings of the fishing helper. With status it says in chat whether fishing is possible now and why not, with journal it opens the catch journal My catches. Off by default, switch it on under Settings > Forever Chat.",
-  "Öffnet die Einstellungen der Angelhilfe. Mit status sagt sie im Chat, ob Angeln jetzt möglich ist und warum nicht, mit journal öffnet sie das Fangjournal Meine Fänge. Standardmäßig aus, einschalten unter Einstellungen > Forever Chat."
+  "Opens the fishing page. The words overview, places, journal, stats and contest open that tab, status says in chat whether fishing is possible now and why not. The helper is off by default, switch it on under Settings > Addons.",
+  "Öffnet die Angelseite. Mit übersicht, plätze, journal, statistik oder wettbewerb öffnet sich der jeweilige Reiter, status sagt im Chat, ob Angeln jetzt möglich ist und warum nicht. Die Angelhilfe ist standardmäßig aus, einschalten unter Einstellungen > Addons."
 )
 desc(
   "flighttimer",

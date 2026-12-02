@@ -13,6 +13,35 @@ local Options, Status, Controller = fish.Options, fish.Status, fish.Controller
 local Card = {}
 fish.Card = Card
 
+FG.AddLocale("enUS", {
+  ["fish.set.hubIntro"] = "The fishing page shows your session, the fish and places, your catches and statistics. A small tracker can stay on screen while you fish.",
+  ["fish.set.open"] = "Open fishing page",
+  ["fish.set.openHint"] = "Command: /fg fishing. You can also set a key under Options > Key Bindings > Forever Guides.",
+  ["fishing.opt.recapPopup"] = "Recap after every catch",
+  ["fishing.opt.recapPopup.hint"] = "Shows a short note at the top right after each catch: the fish, how many today and the progress of your goal. Off by default.",
+  ["fishing.opt.trackerAuto"] = "Show the tracker while fishing",
+  ["fishing.opt.trackerAuto.hint"] = "The small tracker opens with your first cast and stays until you close it.",
+  ["fish.set.valueSource"] = "Value of catches",
+  ["fish.set.value.vendor"] = "Vendor price",
+  ["fish.set.value.ah"] = "Auction price",
+  ["fish.set.valueSource.hint"] = "Which price the tracker and your goals count. The overview always shows both.",
+  ["fish.set.alerts"] = "Sounds and hints",
+})
+FG.AddLocale("deDE", {
+  ["fish.set.hubIntro"] = "Die Angelseite zeigt deine Sitzung, die Fische und Plätze, deine Fänge und die Statistik. Ein kleiner Tracker kann beim Angeln auf dem Bildschirm bleiben.",
+  ["fish.set.open"] = "Angelseite öffnen",
+  ["fish.set.openHint"] = "Befehl: /fg angeln. Eine Taste legst du unter Optionen > Tastenbelegung > Forever Guides fest.",
+  ["fishing.opt.recapPopup"] = "Fang-Übersicht nach jedem Fang",
+  ["fishing.opt.recapPopup.hint"] = "Zeigt nach jedem Fang oben rechts einen kurzen Hinweis: den Fisch, wie viele heute und den Stand deines Ziels. Standardmäßig aus.",
+  ["fishing.opt.trackerAuto"] = "Tracker beim Angeln zeigen",
+  ["fishing.opt.trackerAuto.hint"] = "Der kleine Tracker öffnet sich mit deinem ersten Wurf und bleibt, bis du ihn schließt.",
+  ["fish.set.valueSource"] = "Wert der Fänge",
+  ["fish.set.value.vendor"] = "Händlerpreis",
+  ["fish.set.value.ah"] = "Auktionspreis",
+  ["fish.set.valueSource.hint"] = "Welchen Preis der Tracker und deine Ziele zählen. Die Übersicht zeigt immer beide.",
+  ["fish.set.alerts"] = "Töne & Hinweise",
+})
+
 -- The card that was built last: the status repaints while the page is hidden too.
 local current
 
@@ -114,6 +143,8 @@ function Card.AddSound(view)
   toggle(more, "hideBobberIcon")
   toggle(more, "bobberMark")
   slider(more, "markOffset", "%d px")
+  toggle(more, "bobberPulse")
+  slider(more, "markSize", "%d px")
   toggle(more, "autoLoot")
 end
 
@@ -127,12 +158,61 @@ function Card.AddJournal(view)
     width = 220,
     opens = true,
     onClick = function()
-      FG.Main.Show("fishing")
+      FG.Main.Show("fishing/journal")
     end,
   })
   open.fgId = "fishing-journal"
   view.stack:Add(open, { height = 26, width = 220, gap = 2 })
   FG.AddParagraph(view, "fishj.set.hint", { role = "micro", color = "textMuted", gap = 8 })
+end
+
+-- The fishing page and the tracker: the way to the page, the recap after a catch, the tracker and the price the
+-- goals count.
+function Card.AddHub(view)
+  Controller.Bootstrap()
+  FG.AddHeading(view, "settings.card.fishing.hub")
+  FG.AddParagraph(view, "fish.set.hubIntro", { role = "micro", color = "textMuted" })
+  local open = W.Button(view.content, {
+    key = "fish.set.open",
+    width = 220,
+    opens = true,
+    onClick = function()
+      FG.Main.Show("fishing")
+    end,
+  })
+  open.fgId = "fishing-open"
+  view.stack:Add(open, { height = 26, width = 220, gap = 2 })
+  FG.AddParagraph(view, "fish.set.openHint", { role = "micro", color = "textMuted", gap = 8 })
+  toggle(view, "recapPopup")
+  toggle(view, "trackerAuto")
+  local more = W.Accordion(view, { id = view.id or "fishing.hub" })
+  local source = W.Dropdown(more.content, {
+    key = "fish.set.valueSource",
+    width = 220,
+    options = {
+      { value = "vendor", key = "fish.set.value.vendor" },
+      { value = "ah", key = "fish.set.value.ah" },
+    },
+    get = function()
+      return Controller.Options().valueSource
+    end,
+    set = function(value)
+      Controller.Set("valueSource", value)
+    end,
+  })
+  source.fgId = "fishing-valueSource"
+  more.stack:Add(source, { height = 46, width = 220, gap = 2 })
+  FG.AddParagraph(more, "fish.set.valueSource.hint", { role = "micro", color = "textMuted", gap = 8 })
+  local alerts = W.Button(more.content, {
+    key = "fish.set.alerts",
+    width = 220,
+    opens = true,
+    onClick = function()
+      fish.Hub.OpenAlerts()
+    end,
+  })
+  alerts.fgId = "fishing-alerts"
+  more.stack:Add(alerts, { height = 26, width = 220, gap = 2 })
 end
 
 -- The status changed (fishing became possible, a key was set, a call was blocked): the text follows even
@@ -153,6 +233,7 @@ FG.SettingsPage.Add(Card.AddStatus, "fishing", "fishing.status")
 FG.SettingsPage.Add(Card.AddCast, "fishing", "fishing.cast")
 FG.SettingsPage.Add(Card.AddSound, "fishing", "fishing.sound")
 FG.SettingsPage.Add(Card.AddJournal, "fishing", "fishing.journal")
+FG.SettingsPage.Add(Card.AddHub, "fishing", "fishing.hub")
 
 -- What the main add-on asks for: the status as text and the way to the card.
 function Card.Show()

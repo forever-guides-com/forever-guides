@@ -1,40 +1,48 @@
--- Filter panel at the right side of Blizzard's group finder (LFGParentFrame). Docked (settings.lfgPanelDock, the
--- default) it sits flush at the window and the column of side tabs hangs at its right edge (Modules/LfgPanelDock.lua),
+-- Filter panel at the right side of Blizzard's group finder (LFGParentFrame), built on the shared ns.SidePanel like
+-- the panels of the auction house, the talent window and the spellbook: a thin strip at the window edge that
+-- opens to the panel on a click (strip, tab of ours, /fg gruppensuche). Docked (settings.lfgPanelDock, the default)
+-- the strip sits flush at the window and the column of side tabs hangs at its right edge (Modules/LfgPanelDock.lua),
 -- otherwise it sits beside the column of side tabs.
--- It shows while the window is open, on all three of its tabs (listing, browse, who). Only the browse tab holds the
--- list: on the other two the counter gives way to a note where the list is, and a search switches to the browse
--- tab (S.ShowList; the note stays when that is not possible). By default it opens by itself with the
--- window (settings.lfgPanelAuto, hook installed, no LFG Filter Forever); closing it (X or side tab) keeps it shut
--- until the window opens again, nothing of that is stored. With the setting off the player opens it with the
--- side tab, /fg gruppensuche or /fg lfg and the choice is stored (lfgFilter.open). The rules live in Modules/LfgBrowseFilterLogic.lua, the hook that removes the
--- entries in Modules/LfgBrowseFilter.lua, the search in Modules/LfgBrowseSearch.lua; this file builds the controls
--- and stores the choices in ns.db.lfgFilter.
+-- The strip shows while the window is open, on all three of its tabs (listing, browse, who). Only the browse tab
+-- holds Blizzard's list; the panel has its own results view, so a search never switches Blizzard's tab (that would
+-- run its tab code tainted before the protected search). Open or closed: a toggle by hand is stored
+-- account-wide (lfgFilter.panelOpen). Without a stored choice the panel opens by itself with the window
+-- (settings.lfgPanelAuto, hook installed, no LFG Filter Forever); that automatic opening never overwrites a stored
+-- choice. The rules live in Modules/LfgBrowseFilterLogic.lua, the hook that removes the entries in
+-- Modules/LfgBrowseFilter.lua, the search in Modules/LfgBrowseSearch.lua; this file builds the controls and stores
+-- the choices in ns.db.lfgFilter.
 --
 -- Layout: two columns over the height of the window. Left the dungeons (category, All, None, My level and the list
--- of activities with its own scroll area), right the filters (own scroll area: kind of listing, "I search as" with
--- the switch for matching groups, class, size, level, playstyle, text, age and last the search languages, which
--- are search input like the dungeons but too long for the dungeon column), below both the search button, the
--- counter line and the reset button. The width is 600 px at 100 % font (480 at the least, 900 at the most, all
--- scaled with the font size), the columns share it 50 : 50, a grip at the right edge changes it (mouse, or the
--- keys Left and Right with the focus on the grip; stored in lfgFilter.width). With too little room right of the
--- window the panel narrows to the room, and below the least width it becomes one column with the tabs "Dungeons"
--- and "Filter".
+-- of activities with its own scroll area), right the filters (own scroll area): first the mode ("I look for
+-- players", "I look for a group", "Show everything"), then only the sections of that mode (LB.SECTIONS: the
+-- wanted roles and classes when looking for players, the own roles with the switch for matching groups and the
+-- group size when looking for a group), then level, playstyle, text, age and last the search languages, which are
+-- search input like the dungeons but too long for the dungeon column. Below both columns the search button, the
+-- counter line and the reset button (it resets the filters of the shown mode). The width is 600 px at 100 % font
+-- (480 at the least, 900 at the most, all scaled with the font size), the columns share it 50 : 50, a grip at the
+-- right edge changes it (mouse, or the keys Left and Right with the focus on the grip; stored in lfgFilter.width).
+-- With too little room right of the window the panel narrows to the room, and below the least width it becomes one
+-- column with the tabs "Dungeons" and "Filter".
+-- Two views over all of it (tabs at the top): "Criteria" holds the columns, "Results" the own list of the entries that
+-- pass the filters (Modules/LfgResults.lua; the game's list cannot be filtered without tainting its search). A
+-- search switches to the results; the foot with the search button and the counter stays in both views.
 --
--- The panel is a child of the group finder window, built on the first opening. Nothing of Blizzard's is replaced:
--- only HookScript on the window and on the browse frame. Keyboard: Tab and Shift+Tab walk the controls of the
--- panel while the pointer is over it or a control has the focus, Enter and Space activate. Esc closes a panel the
--- player opened first (Esc stack); an automatic panel stays out of the stack, Esc closes Blizzard's window and the
--- panel goes with it. The controls leave the focus ring of the main window.
+-- The strip and the panel are children of the group finder window, built on its first opening. Nothing of
+-- Blizzard's is replaced: only HookScript on the window and on the browse frame. Keyboard: Tab and Shift+Tab walk
+-- the controls of the panel while the pointer is over it or a control has the focus, Enter and Space activate. Esc
+-- closes Blizzard's window and the panel goes with it. The controls leave the focus ring of the main window.
 local _, ns = ...
 local W, L, Theme, K = ns.W, ns.L, ns.Theme, ns.PageKit
-local LB, H, S = ns.LfgBrowseFilterLogic, ns.LfgBrowseFilter, ns.LfgBrowseSearch
+local LB, H, S, RS = ns.LfgBrowseFilterLogic, ns.LfgBrowseFilter, ns.LfgBrowseSearch, ns.LfgResults
 
 ns.AddLocale("enUS", {
   ["lfgp.title"] = "Filter",
+  ["lfgp.strip.tip"] = "Opens or closes the filter for the group finder.",
   ["lfgp.count"] = "Filtered groups: %d/%d",
   ["lfgp.nosearch"] = "No search yet. Choose dungeons and click Search.",
   ["lfgp.tab.dungeons"] = "Dungeons",
   ["lfgp.tab.filter"] = "Filter",
+  ["lfgp.view.search"] = "Criteria",
   ["lfgp.category"] = "Category",
   ["lfgp.all"] = "All",
   ["lfgp.none"] = "None",
@@ -52,15 +60,19 @@ ns.AddLocale("enUS", {
   ["lfgp.searching"] = "Searching...",
   ["lfgp.search.none"] = "Choose at least one dungeon",
   ["lfgp.search.noneActivity"] = "Choose at least one activity",
-  ["lfgp.hint.list"] = "The list is in the Search tab.",
+  ["lfgp.nocategory"] = "The game offers no search category right now.",
+  ["lfgp.unreadable"] = "Not readable, shown unfiltered: %d",
   ["lfgp.search.failed"] = "Search failed. Wait a moment and try again.",
   ["lfgp.search.blocked"] = "Search is blocked right now.",
-  ["lfgp.show"] = "Show",
+  ["lfgp.show"] = "What are you looking for?",
   ["lfgp.selected"] = "selected",
   ["lfgp.unselected"] = "not selected",
-  ["lfgp.preset.groups"] = "Groups seek players",
-  ["lfgp.preset.players"] = "Players seek group",
+  ["lfgp.preset.players"] = "I look for players",
+  ["lfgp.preset.groups"] = "I look for a group",
   ["lfgp.preset.all"] = "Show everything",
+  ["lfgp.preset.players.tip"] = "Shows players who look for a group.\nFilter them by role and class.",
+  ["lfgp.preset.groups.tip"] = "Shows groups that look for players.\nFilter them by your role and the group size.",
+  ["lfgp.preset.all.tip"] = "Shows every listing.\nRole and class filters stay out of it.",
   ["lfgp.resize"] = "Panel width",
   ["lfgp.resize.hint"] = "Drag or use Left and Right.\nEnter resets.",
   ["lfgp.roles"] = "I search as",
@@ -70,7 +82,10 @@ ns.AddLocale("enUS", {
   ["lfgp.roles.group"] = "In a group your group role applies.",
   ["lfgp.roles.class"] = "Your class cannot play this role.",
   ["lfgp.roles.blocked"] = "The roles could not be passed to the game.",
-  ["lfgp.match"] = "Show matching groups",
+  ["lfgp.want"] = "I look for",
+  ["lfgp.want.tip"] = "Shows players who play this role.",
+  ["lfgp.want.hint"] = "No role chosen shows every role.",
+  ["lfgp.match"] = "Only groups that need my role",
   ["lfgp.match.tip"] = "Shows only groups with a free slot for your role.\nWorks once you choose at least one role.",
   ["lfgp.langs"] = "Languages",
   ["lfgp.langs.locked"] = "Your game language is always included.",
@@ -78,6 +93,7 @@ ns.AddLocale("enUS", {
   ["lfgp.langs.hint"] = "Groups of other languages appear in the list,\nthe game does not show the language of a single group.",
   ["lfgp.langs.cap"] = "One search returns at most 100 groups.\nChoose fewer dungeons or languages for a fuller list.",
   ["lfgp.classes"] = "Class",
+  ["lfgp.classes.tip"] = "Selected classes are shown.\nClick to show or hide a class.",
   ["lfgp.sizes"] = "Group size",
   ["lfgp.size.1"] = "1",
   ["lfgp.size.2"] = "2",
@@ -106,10 +122,12 @@ ns.AddLocale("enUS", {
 })
 ns.AddLocale("deDE", {
   ["lfgp.title"] = "Filter",
+  ["lfgp.strip.tip"] = "Öffnet oder schließt den Filter für die Gruppensuche.",
   ["lfgp.count"] = "Gefilterte Gruppen: %d/%d",
   ["lfgp.nosearch"] = "Noch keine Suche. Wähle Dungeons und klicke Suchen.",
   ["lfgp.tab.dungeons"] = "Dungeons",
   ["lfgp.tab.filter"] = "Filter",
+  ["lfgp.view.search"] = "Kriterien",
   ["lfgp.category"] = "Kategorie",
   ["lfgp.all"] = "Alle",
   ["lfgp.none"] = "Keine",
@@ -127,15 +145,19 @@ ns.AddLocale("deDE", {
   ["lfgp.searching"] = "Suche läuft...",
   ["lfgp.search.none"] = "Mindestens einen Dungeon wählen",
   ["lfgp.search.noneActivity"] = "Mindestens eine Aktivität wählen",
-  ["lfgp.hint.list"] = "Die Liste siehst du im Reiter Suchen.",
+  ["lfgp.nocategory"] = "Das Spiel bietet gerade keine Suchkategorie an.",
+  ["lfgp.unreadable"] = "Nicht lesbar, ungefiltert angezeigt: %d",
   ["lfgp.search.failed"] = "Suche fehlgeschlagen. Warte kurz und versuche es erneut.",
   ["lfgp.search.blocked"] = "Die Suche ist gerade gesperrt.",
-  ["lfgp.show"] = "Anzeigen",
+  ["lfgp.show"] = "Was suchst du?",
   ["lfgp.selected"] = "ausgewählt",
   ["lfgp.unselected"] = "nicht ausgewählt",
-  ["lfgp.preset.groups"] = "Gruppen suchen Spieler",
-  ["lfgp.preset.players"] = "Spieler suchen Gruppe",
+  ["lfgp.preset.players"] = "Ich suche Mitspieler",
+  ["lfgp.preset.groups"] = "Ich suche eine Gruppe",
   ["lfgp.preset.all"] = "Alles anzeigen",
+  ["lfgp.preset.players.tip"] = "Zeigt Spieler, die eine Gruppe suchen.\nFiltere sie nach Rolle und Klasse.",
+  ["lfgp.preset.groups.tip"] = "Zeigt Gruppen, die Spieler suchen.\nFiltere sie nach deiner Rolle und der Gruppengröße.",
+  ["lfgp.preset.all.tip"] = "Zeigt jeden Eintrag.\nRollen- und Klassenfilter bleiben außen vor.",
   ["lfgp.resize"] = "Panelbreite",
   ["lfgp.resize.hint"] = "Ziehen oder Pfeiltasten.\nEnter setzt zurück.",
   ["lfgp.roles"] = "Ich suche als",
@@ -145,7 +167,10 @@ ns.AddLocale("deDE", {
   ["lfgp.roles.group"] = "In einer Gruppe gilt deine Gruppenrolle.",
   ["lfgp.roles.class"] = "Deine Klasse kann diese Rolle nicht.",
   ["lfgp.roles.blocked"] = "Die Rollen konnten nicht an das Spiel übergeben werden.",
-  ["lfgp.match"] = "Passende Gruppen anzeigen",
+  ["lfgp.want"] = "Ich suche",
+  ["lfgp.want.tip"] = "Zeigt Spieler, die diese Rolle spielen.",
+  ["lfgp.want.hint"] = "Ohne gewählte Rolle siehst du alle Rollen.",
+  ["lfgp.match"] = "Nur Gruppen, die meine Rolle brauchen",
   ["lfgp.match.tip"] = "Zeigt nur Gruppen mit freiem Platz für deine Rolle.\nWirkt, sobald du mindestens eine Rolle wählst.",
   ["lfgp.langs"] = "Sprachen",
   ["lfgp.langs.locked"] = "Deine Spielsprache ist immer dabei.",
@@ -153,6 +178,7 @@ ns.AddLocale("deDE", {
   ["lfgp.langs.hint"] = "Gruppen anderer Sprachen erscheinen in der Liste,\ndie Sprache der einzelnen Gruppe zeigt das Spiel nicht an.",
   ["lfgp.langs.cap"] = "Eine Suche liefert höchstens 100 Gruppen.\nWähle weniger Dungeons oder Sprachen\nfür eine vollständigere Liste.",
   ["lfgp.classes"] = "Klasse",
+  ["lfgp.classes.tip"] = "Ausgewählte Klassen werden angezeigt.\nKlicke, um eine Klasse ein- oder auszublenden.",
   ["lfgp.sizes"] = "Gruppengröße",
   ["lfgp.size.1"] = "1",
   ["lfgp.size.2"] = "2",
@@ -184,22 +210,20 @@ local P = {}
 ns.LfgFilterPanel = P
 
 local PAD, COL_GAP = 10, 10
-local HEAD, TAB_ROW = 34, 30
+local HEAD, TAB_ROW = 8, 30
 local GAP = 4 -- between the side tab column and the panel (not docked)
 local FALLBACK = 56 -- width of the tab column when it cannot be measured (tab inset 4 plus tab 52)
-local LEVEL_LIFT = 20 -- above the group finder window
 local APPLY_DELAY = 0.3 -- typing: the list changes after a pause
 local CLICK_DELAY = 0.12 -- clicks: the work after them runs once per burst of clicks
 local ATTACH_DELAY = 0.5
 local RETRY_DELAY, RETRIES = 2, 3
 local GRIP_WIDTH, KEY_STEP = 8, 20
 local DROPDOWN_WIDTH = 170
+local RESULTS_DELAY = 0.1 -- the list of results follows the events after a short pause
 
 local built, attached, attachPending
--- Runtime only, reset whenever the group finder opens: the player closed the panel, or opened it with the tab.
-local dismissed, manual = false, false
 local buildFailed -- building the frame raised once; only a click on the tab tries again
-local refreshStatus, refreshSearchButton
+local refreshStatus, refreshSearchButton, refreshResultsTab, resetFilters, syncViewing
 
 -- The dungeon column: what the game offers (snapshot), the category shown and its activities in display order.
 local snapshot, category, entries = nil, 0, {}
@@ -419,9 +443,21 @@ local function classGroup(parent)
       end
     end,
   })
+  local function classTip(button)
+    return function()
+      ns.ShowTooltip(button, button.item.label, L["lfgp.classes.tip"])
+    end
+  end
   for _, button in ipairs(group.buttons) do
     pressable(button)
+    function button.fgName()
+      return string.format("%s, %s", button.item.label, L[button.selected and "lfgp.selected" or "lfgp.unselected"])
+    end
+    button:HookScript("OnEnter", classTip(button))
+    button:HookScript("OnLeave", ns.HideTooltip)
+    button.fgOnFocus, button.fgOnBlur = classTip(button), ns.HideTooltip
   end
+  group.fgSection = "class"
   -- Several classes can be on: the group's own refresh knows one selection only.
   function group.Refresh()
     local s = state()
@@ -470,12 +506,19 @@ local function levelRow(parent)
   return f
 end
 
--- Show group: one choice of three buttons -------------------------------------------------------------------------
+-- Mode: one choice of three buttons ---------------------------------------------------------------------------------
 
 local SHOW_CHECK = 12
 
 -- The mode is a single choice: the selected button has the filled ring of W.Action, a check mark and the word
--- "selected" in its accessible name, so the state does not rest on color.
+-- "selected" in its accessible name, so the state does not rest on color. The two questions are the prominent
+-- buttons, "show everything" is a quiet third one.
+local MODE_SIZE = { players = 28, groups = 28, all = 24 }
+
+-- Shows the sections of the mode and hides the others (runs with the queued work of the click, the layout follows
+-- from the status refresh of that run).
+local showSections
+
 local function showGroup(parent)
   local f = CreateFrame("Frame", nil, parent)
   local caption = W.Text(f, { key = "lfgp.show", role = "ui", family = "heading", color = "accent2" })
@@ -485,8 +528,10 @@ local function showGroup(parent)
     local key = "lfgp.preset." .. id
     local button = W.Action(f, {
       key = key,
-      variant = "secondary",
-      size = 24,
+      tooltip = key,
+      tooltipText = key .. ".tip",
+      variant = id == "all" and "ghost" or "secondary",
+      size = MODE_SIZE[id],
       onClick = function()
         local s = state()
         if s and LB.SetShow(s, id) then
@@ -505,14 +550,15 @@ local function showGroup(parent)
     buttons[#buttons + 1] = { id = id, button = button }
   end
   function f:fgGridLayout(width)
-    local top = math.ceil(caption:GetStringHeight()) + 4
-    local height = Theme.lineHeight(24, "ui")
-    for i, item in ipairs(buttons) do
+    local y = math.ceil(caption:GetStringHeight()) + 4
+    for _, item in ipairs(buttons) do
+      local height = Theme.lineHeight(MODE_SIZE[item.id], "ui")
       item.button:ClearAllPoints()
-      item.button:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -(top + (i - 1) * (height + 4)))
+      item.button:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y)
       item.button:SetSize(width, height)
+      y = y + height + (item.id == "groups" and 8 or 4)
     end
-    local total = top + #buttons * (height + 4) - 4
+    local total = y - 4
     f:SetHeight(total)
     return total
   end
@@ -561,7 +607,7 @@ end
 -- The tab order: head, dungeon column, its rows, filter column, foot, grip.
 local function rebuildItems()
   local out = {}
-  for _, key in ipairs({ "head", "left", "rows", "right", "langs", "foot", "grip" }) do
+  for _, key in ipairs({ "head", "left", "rows", "right", "langs", "results", "foot", "grip" }) do
     for _, item in ipairs(built.parts[key]) do
       out[#out + 1] = item
     end
@@ -745,13 +791,9 @@ local function dungeonCategory()
   return best and best.id or 0
 end
 
--- Whether Blizzard's browse list is the tab the window shows (the only one that holds the list).
-local function listShown()
-  local list = browse()
-  return list == nil or list:IsVisible() == true
-end
-
--- The categories can arrive after the panel: the dropdown asks again a few times while it holds none.
+-- The categories can arrive long after the panel: the dropdown asks again with a growing pause (2 s up to 30 s,
+-- bounded) while it holds none and the panel is on screen.
+local LATE_TRIES, LATE_MAX_DELAY = 10, 30
 local lateTries, latePending = 0, false
 
 -- Reads what the game offers and shows the category and its activities.
@@ -763,11 +805,11 @@ local function refreshDungeons()
   local timer = rawget(_G, "C_Timer")
   if #snapshot.categories > 0 then
     lateTries = 0
-  elseif not latePending and lateTries < RETRIES and type(timer) == "table" and type(timer.After) == "function" then
+  elseif not latePending and lateTries < LATE_TRIES and type(timer) == "table" and type(timer.After) == "function" then
     latePending, lateTries = true, lateTries + 1
-    pcall(timer.After, RETRY_DELAY, function()
+    pcall(timer.After, math.min(LATE_MAX_DELAY, RETRY_DELAY * 2 ^ (lateTries - 1)), function()
       latePending = false
-      if built and built.frame:IsShown() then
+      if built and built.frame:IsVisible() then
         ns.Safe("lfg-panel", function()
           refreshDungeons()
           refreshStatus()
@@ -862,21 +904,30 @@ end
 -- The whole cell is the button (Tab, Space, Enter and click like every check box). The name and the state are in
 -- the tooltip and in the name for the screen reader. A role the class cannot play is dimmed and does nothing, yet
 -- stays focusable so its tooltip says why.
-local function roleCell(parent, role)
+local function roleCell(parent, role, wanted)
   local Roles = ns.LfgRoles
   local cell
+  -- A wanted role is a filter choice of ours (state.want), the roles of the player are the game's.
+  local function chosen()
+    if wanted then
+      local s = state()
+      return s ~= nil and s.want[role] == true
+    end
+    return Roles.Shown()[role]
+  end
   cell = pressable(W.Checkbox(parent, {
-    get = function()
-      return Roles.Shown()[role]
-    end,
+    get = chosen,
     set = function(on)
-      if not cell.blocked and Roles.Queue(role, on) then
+      if wanted then
+        setSwitch("want", role, on)
+      elseif not cell.blocked and Roles.Queue(role, on) then
         schedule()
       end
     end,
   }))
   cell.label:Hide()
-  cell.role = role
+  -- Tests and the layout find the symbols of the player's own roles by `role`; a wanted role has its own field.
+  cell.role, cell.wantedRole = not wanted and role or nil, wanted and role or nil
   cell.back = cell:CreateTexture(nil, "BACKGROUND")
   cell.icon = cell:CreateTexture(nil, "ARTWORK")
   local tip
@@ -890,7 +941,7 @@ local function roleCell(parent, role)
       paintArt(cell.back, art.background, art.backFile, art.backCoords)
     end
     -- A role the game holds stays switchable, so it can be switched off again.
-    cell.blocked = not Roles.CanPlay(role) and not Roles.Shown()[role]
+    cell.blocked = not wanted and not Roles.CanPlay(role) and not Roles.Shown()[role]
     local alpha = cell.blocked and 0.4 or 1
     cell.icon:SetDesaturated(cell.blocked)
     cell.icon:SetAlpha(alpha)
@@ -902,14 +953,14 @@ local function roleCell(parent, role)
   end
   function cell.fgName()
     local name = L["lfgp.role." .. role]
-    local text = string.format("%s, %s", name, L[Roles.Shown()[role] and "lfgp.selected" or "lfgp.unselected"])
+    local text = string.format("%s, %s", name, L[chosen() and "lfgp.selected" or "lfgp.unselected"])
     return cell.blocked and string.format("%s, %s", text, L["lfgp.roles.class"]) or text
   end
   function tip()
     cell.tipping = true
     local name = L["lfgp.role." .. role]
-    local title = Roles.Shown()[role] and string.format("%s, %s", name, L["lfgp.selected"]) or name
-    ns.ShowTooltip(cell, title, cell.blocked and L["lfgp.roles.class"] or nil)
+    local title = chosen() and string.format("%s, %s", name, L["lfgp.selected"]) or name
+    ns.ShowTooltip(cell, title, cell.blocked and L["lfgp.roles.class"] or wanted and L["lfgp.want.tip"] or nil)
   end
   local function untip()
     cell.tipping = false
@@ -925,6 +976,63 @@ end
 -- The three roles (several possible, state.seek, kept in step with the game by Modules/LfgRoles.lua), the switch for
 -- matching groups and one note line: the group role in a group, or that the roles did not reach the game. In a group
 -- the cells show the assigned role and change nothing; they stay focusable so the keyboard reaches the note.
+-- The three symbols in a row under the caption of a group; returns the y below them.
+local function placeCells(f, cells, top, width)
+  local gap = 6
+  local column = math.max(1, math.floor((width - 2 * gap) / 3))
+  -- The check box overlaps the ring by half its size. The symbol shrinks (not below 32) before the cells would
+  -- run into each other.
+  local overlap = math.floor(ROLE_BOX / 2)
+  local fit = math.floor((column - overlap) / ROLE_BACK_RATIO)
+  local icon = math.max(32, math.min(Theme.lineHeight(ROLE_ICON, "ui"), fit))
+  local back = math.floor(icon * ROLE_BACK_RATIO + 0.5)
+  local size = back + overlap
+  for i, cell in ipairs(cells) do
+    local left = (i - 1) * (column + gap) + math.max(0, math.floor((column - size) / 2))
+    cell:ClearAllPoints()
+    cell:SetPoint("TOPLEFT", f, "TOPLEFT", left, -top)
+    cell:SetSize(size, size)
+    cell.back:ClearAllPoints()
+    cell.back:SetPoint("TOPRIGHT", cell, "TOPRIGHT", 0, 0)
+    cell.back:SetSize(back, back)
+    cell.icon:ClearAllPoints()
+    cell.icon:SetPoint("CENTER", cell.back, "CENTER", 0, 0)
+    cell.icon:SetSize(icon, icon)
+    cell.box:ClearAllPoints()
+    cell.box:SetPoint("BOTTOMLEFT", cell, "BOTTOMLEFT", 0, 0)
+  end
+  return top + size + 6
+end
+
+-- The roles the player looks for in other players (state.want): same symbols, no game call, nothing dimmed. No
+-- role chosen means every role.
+local function wantGroup(parent)
+  local f = CreateFrame("Frame", nil, parent)
+  local caption = W.Text(f, { key = "lfgp.want", role = "ui", family = "heading", color = "accent2" })
+  caption:SetPoint("TOPLEFT")
+  local cells = {}
+  for _, role in ipairs(LB.ROLES) do
+    cells[#cells + 1] = roleCell(f, role, true)
+  end
+  local hint = W.Text(f, { key = "lfgp.want.hint", role = "small", color = "textMuted", wrap = true })
+  function f:fgGridLayout(width)
+    local y = placeCells(f, cells, math.ceil(caption:GetStringHeight()) + 4, width)
+    hint:ClearAllPoints()
+    hint:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y)
+    hint:SetWidth(math.max(1, width))
+    y = y + math.ceil(hint:GetStringHeight())
+    f:SetHeight(y)
+    return y
+  end
+  function f.Refresh()
+    for _, cell in ipairs(cells) do
+      cell.Refresh()
+    end
+  end
+  f.cells, f.fgSection = cells, "want"
+  return f
+end
+
 local function rolesGroup(parent)
   local Roles = ns.LfgRoles
   local f = CreateFrame("Frame", nil, parent)
@@ -948,37 +1056,14 @@ local function rolesGroup(parent)
   }))
   local note = W.Text(f, { role = "small", color = "textMuted", wrap = true })
   function f:fgGridLayout(width)
-    local top = math.ceil(caption:GetStringHeight()) + 4
-    local row = math.max(ROW_HEIGHT, Theme.lineHeight(ROW_HEIGHT, "ui"))
-    local gap = 6
-    local column = math.max(1, math.floor((width - 2 * gap) / 3))
-    -- The check box overlaps the ring by half its size. The symbol shrinks (not below 32) before the cells would
-    -- run into each other.
-    local overlap = math.floor(ROLE_BOX / 2)
-    local fit = math.floor((column - overlap) / ROLE_BACK_RATIO)
-    local icon = math.max(32, math.min(Theme.lineHeight(ROLE_ICON, "ui"), fit))
-    local back = math.floor(icon * ROLE_BACK_RATIO + 0.5)
-    local size = back + overlap
-    local cellHeight = size
-    for i, cell in ipairs(cells) do
-      local left = (i - 1) * (column + gap) + math.max(0, math.floor((column - size) / 2))
-      cell:ClearAllPoints()
-      cell:SetPoint("TOPLEFT", f, "TOPLEFT", left, -top)
-      cell:SetSize(size, size)
-      cell.back:ClearAllPoints()
-      cell.back:SetPoint("TOPRIGHT", cell, "TOPRIGHT", 0, 0)
-      cell.back:SetSize(back, back)
-      cell.icon:ClearAllPoints()
-      cell.icon:SetPoint("CENTER", cell.back, "CENTER", 0, 0)
-      cell.icon:SetSize(icon, icon)
-      cell.box:ClearAllPoints()
-      cell.box:SetPoint("BOTTOMLEFT", cell, "BOTTOMLEFT", 0, 0)
-    end
-    local y = top + cellHeight + 6
+    local y = placeCells(f, cells, math.ceil(caption:GetStringHeight()) + 4, width)
     match:ClearAllPoints()
     match:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y)
-    match:SetSize(math.max(1, width), row)
-    y = y + row + 2
+    match:SetWidth(math.max(1, width))
+    -- The label wraps: "Only groups that need my role" is long for the column.
+    local rowHeight = math.max(ROW_HEIGHT, Theme.lineHeight(ROW_HEIGHT, "ui"), match:fgGridLayout(width))
+    match:SetHeight(rowHeight)
+    y = y + rowHeight + 2
     if note:IsShown() then
       note:ClearAllPoints()
       note:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -(y + 2))
@@ -1000,7 +1085,7 @@ local function rolesGroup(parent)
     W.SetColor(note, grouped and "textMuted" or "warning")
     note:SetShown(key ~= nil)
   end
-  f.cells = cells
+  f.cells, f.fgSection = cells, "match"
   return f
 end
 
@@ -1186,7 +1271,7 @@ local function step(direction)
   ns.Focus.set(list[index])
 end
 
-local layout
+local layout, panelWidth
 
 -- Stores a width the player chose (0 = automatic again) and lays the panel out.
 local function setWidth(width)
@@ -1197,9 +1282,6 @@ end
 
 local function onKey(frame, key)
   local _, handled = ns.Safe("lfg-panel-key", function()
-    if key == "ESCAPE" then
-      return ns.EscStack.Close(frame)
-    end
     local own = ownFocus()
     if key == "TAB" and (own or frame:IsMouseOver()) then
       step(IsShiftKeyDown() and -1 or 1)
@@ -1283,25 +1365,43 @@ local function layoutHead(leftWidth)
   built.leftBody:SetPoint("BOTTOMRIGHT", built.left, "BOTTOMRIGHT", 0, 0)
 end
 
+-- Width and number of columns for the room right of the window (built.room, nil = unknown).
+function panelWidth()
+  local s = state()
+  return LB.Layout((built and built.preview) or (s and s.width) or 0, Theme.fontRatio("ui"), built and built.room)
+end
+
 -- Everything that depends on the width, the font size and the mode: the two columns or one column with tabs.
 function layout()
   if not built then
     return
   end
-  local frame, s = built.frame, state()
-  local width, columns = LB.Layout(built.preview or (s and s.width) or 0, Theme.fontRatio("ui"), built.room)
+  local frame = built.frame
+  local width, columns = panelWidth()
   local two, foreign = columns == 2, H.Foreign()
   built.width, built.columns = width, columns
-  frame:SetWidth(width)
+  local side = built.side
+  if side and side.opts.width ~= width then
+    -- The strip is the panel's own frame: its width follows (the content fills the body).
+    side.opts.width = width
+    side:SetWidth(width)
+  end
   local inner = width - 2 * PAD
   local footHeight = layoutFoot(inner, two, foreign)
 
-  local tabs = not two and not foreign
+  local searching = built.view ~= "results"
+  built.views:ClearAllPoints()
+  built.views:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -HEAD)
+  built.views:SetWidth(inner)
+  local viewTabs = not foreign and built.results ~= nil
+  built.views:SetShown(viewTabs)
+  local head = HEAD + (viewTabs and TAB_ROW or 0)
+  local tabs = not two and not foreign and searching
   built.tabs:ClearAllPoints()
-  built.tabs:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -HEAD)
+  built.tabs:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -head)
   built.tabs:SetWidth(inner)
   built.tabs:SetShown(tabs)
-  local top = HEAD + (tabs and TAB_ROW or 0)
+  local top = head + (tabs and TAB_ROW or 0)
   local leftWidth, rightWidth = LB.Columns(width, PAD, COL_GAP)
   local left, right = built.left, built.right
   left:ClearAllPoints()
@@ -1321,14 +1421,21 @@ function layout()
   left:SetWidth(leftWidth)
   right:SetWidth(rightWidth)
   built.metrics = { width = width, columns = columns, left = leftWidth, right = rightWidth, foot = footHeight }
-  left:SetShown(not foreign and (two or built.tab == "dungeons"))
-  right:SetShown(two or foreign or built.tab == "filter")
+  left:SetShown(not foreign and searching and (two or built.tab == "dungeons"))
+  right:SetShown(foreign or (searching and (two or built.tab == "filter")))
+  local list = built.results
+  if list then
+    list:ClearAllPoints()
+    list:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -top)
+    list:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, footHeight)
+    list:SetShown(not foreign and not searching)
+  end
   local at = PAD + leftWidth + math.floor(COL_GAP / 2)
   built.divider:ClearAllPoints()
   built.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", at, -top)
   built.divider:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", at, footHeight)
   built.divider:SetWidth(1)
-  built.divider:SetShown(two and not foreign)
+  built.divider:SetShown(two and not foreign and searching)
   layoutHead(leftWidth)
   built.grip:ClearAllPoints()
   built.grip:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -HEAD)
@@ -1350,7 +1457,20 @@ function refreshSearchButton()
   local none = state() ~= nil and state().noActivities == true
   local noneKey = category == dungeonCategory() and "lfgp.search.none" or "lfgp.search.noneActivity"
   W.SetText(built.search.label, busy and "lfgp.searching" or none and noneKey or "lfgp.search")
-  built.search:SetEnabled(not busy and not none)
+  built.search:SetEnabled(not busy and not none and category > 0)
+end
+
+-- The tab names the number of entries that pass; the rows follow in the next pause (a burst of events once).
+function refreshResultsTab()
+  local tab = built.views.buttons.results
+  if not tab then
+    return
+  end
+  W.SetCount(tab.label, H.HasList() and H.Counts().shown or nil)
+  tab:SetWidth(math.ceil(tab.label:GetStringWidth()) + 32)
+  if built.view == "results" and built.frame:IsShown() then
+    ns.Debounce("lfg-panel-results", RESULTS_DELAY, P.RefreshResults)
+  end
 end
 
 function refreshStatus()
@@ -1368,12 +1488,16 @@ function refreshStatus()
     line, color = L["lfgp.search.failed"], "warning"
   elseif note == "blocked" then
     line, color = L["lfgp.search.blocked"], "warning"
-  elseif not listShown() then
-    line, color = L["lfgp.hint.list"], "textSecondary"
+  elseif category == 0 and not S.Busy() then
+    line, color = L["lfgp.nocategory"], "textSecondary"
   elseif not H.HasList() then
     line, color = L["lfgp.nosearch"], "textSecondary"
   else
-    line, color = LB.CountText(L["lfgp.count"], H.Counts()), "textSecondary"
+    local counts = H.Counts()
+    line, color = LB.CountText(L["lfgp.count"], counts), "textSecondary"
+    if counts.unreadable > 0 then
+      line = line .. "\n" .. string.format(L["lfgp.unreadable"], counts.unreadable)
+    end
   end
   built.line:SetText(line)
   W.SetColor(built.line, color)
@@ -1381,8 +1505,26 @@ function refreshStatus()
   built.reset:SetShown(not foreign)
   built.search:SetShown(not foreign)
   refreshSearchButton()
+  refreshResultsTab()
+  syncViewing()
   if built.frame:IsShown() then
     layout()
+  end
+end
+
+-- A section of a mode (LB.SECTIONS) shows only while the mode has it.
+local function sectionShown(group)
+  local s = state()
+  return group.fgSection == nil or s == nil or LB.SECTIONS[LB.ShowMode(s.show)][group.fgSection] == true
+end
+
+function showSections()
+  if not built then
+    return
+  end
+  local foreign = H.Foreign()
+  for _, group in ipairs(built.groups) do
+    group:SetShown(not foreign and sectionShown(group))
   end
 end
 
@@ -1393,11 +1535,36 @@ local function refreshControls()
   local foreign = H.Foreign()
   ns.LfgRoles.Sync()
   for _, group in ipairs(built.groups) do
-    group:SetShown(not foreign)
+    group:SetShown(not foreign and sectionShown(group))
     group.Refresh()
   end
   lateTries = 0
   refreshDungeons()
+  refreshStatus()
+end
+
+-- Rows of the results view from the entries that pass the filters now.
+function P.RefreshResults()
+  if built and built.view == "results" and built.frame:IsShown() and not H.Foreign() then
+    ns.Safe("lfg-results", built.results.Refresh)
+  end
+end
+
+-- The list of the group finder follows the updates of its entries while the results are on screen.
+function syncViewing()
+  H.SetViewing(built ~= nil and built.view == "results" and built.frame:IsVisible() == true)
+end
+
+-- Switches the view ("filter" or "results") and shows it.
+local function showView(id)
+  if not built then
+    return
+  end
+  built.view = id
+  built.views:Select(id)
+  syncViewing()
+  layout()
+  P.RefreshResults()
   refreshStatus()
 end
 
@@ -1433,6 +1600,10 @@ function P.Flush()
       if pending.languages then
         built.languages.Refresh()
       end
+      -- The sections of the new mode show with the run, not with the click.
+      if pending.paths.show then
+        showSections()
+      end
       refreshStatus()
     end
   end)
@@ -1442,18 +1613,36 @@ function P.Flush()
   end
 end
 
-local function build(parent)
-  local frame = CreateFrame("Frame", "ForeverGuidesLfgFilter", parent)
-  frame:SetWidth(LB.WIDTH.base)
-  frame:SetFrameLevel(parent:GetFrameLevel() + LEVEL_LIFT)
-  frame:SetClampedToScreen(true)
-  frame:EnableMouse(true)
-  frame:Hide()
-  W.Fill(frame, "surface", 1)
-  W.Border(frame, "accentDim", 1)
-  frame:SetScript("OnKeyDown", onKey)
+-- "Reset filters": the filters of the shown mode go back to their defaults.
+function resetFilters()
+  local s = state()
+  if s then
+    LB.Reset(s)
+    refreshControls()
+    enqueue("", "apply")
+  end
+end
 
-  local parts = { head = {}, left = {}, rows = {}, right = {}, langs = {}, foot = {}, grip = {} }
+-- A content frame whose build raised: the side panel keeps its body, so the next try hides what is left.
+local leftover
+
+-- The content of the panel, inside the body of the side panel (which brings the frame, the border and the header).
+local function buildContent(body)
+  if leftover then
+    leftover:Hide()
+  end
+  local frame = CreateFrame("Frame", "ForeverGuidesLfgFilter", body)
+  leftover = frame
+  frame:SetAllPoints(body)
+  frame:EnableMouse(true)
+  frame:SetScript("OnKeyDown", onKey)
+  -- Tab walks the controls while the pointer is over the panel; every other key goes on to the game.
+  if ns.can.propagateKeyboard then
+    ns.PropagateKeys(frame, true)
+    pcall(frame.EnableKeyboard, frame, true)
+  end
+
+  local parts = { head = {}, left = {}, rows = {}, right = {}, langs = {}, results = {}, foot = {}, grip = {} }
   -- Controls register in creation order; each block takes its own from the shared list.
   local function block(key, make)
     local from = #ns.Focus.items
@@ -1463,19 +1652,17 @@ local function build(parent)
     end
   end
 
-  local title = W.Text(frame, { key = "lfgp.title", role = "h3", family = "heading", color = "accent2" })
-  title:SetPoint("TOPLEFT", 10, -8)
-  local tabs
+  local tabs, views
   block("head", function()
-    local close = W.Action(frame, {
-      icon = "close",
-      size = 24,
-      tooltip = "common.close",
-      onClick = function()
-        P.SetOpen(false)
+    views = W.Tabs(frame, {
+      tabs = RS and { { id = "filter", key = "lfgp.view.search" }, { id = "results", key = "lfgr.tab" } }
+        or { { id = "filter", key = "lfgp.view.search" } },
+      onSelect = function(id)
+        if built and built.view ~= id then
+          showView(id)
+        end
       end,
     })
-    close:SetPoint("TOPRIGHT", -6, -5)
     tabs = W.Tabs(frame, {
       tabs = { { id = "dungeons", key = "lfgp.tab.dungeons" }, { id = "filter", key = "lfgp.tab.filter" } },
       onSelect = function(id)
@@ -1553,7 +1740,7 @@ local function build(parent)
   local rightView = ns.NewPageView(right)
   rightView.stack.pad = 4
   local content, stack = rightView.content, rightView.stack
-  local rolesFrame, languageFrame
+  local rolesFrame, wantFrame, languageFrame
   local status = W.Text(content, { role = "small", color = "warning", wrap = true })
   stack:Add(status, { gap = 8 })
   local groups = {}
@@ -1563,10 +1750,13 @@ local function build(parent)
   end
   block("right", function()
     add(showGroup(content))
+    -- Looking for players: the wanted roles and classes. Looking for a group: the own roles and the group size.
+    wantFrame = wantGroup(content)
+    add(wantFrame)
+    add(classGroup(content))
     rolesFrame = rolesGroup(content)
     add(rolesFrame)
-    add(classGroup(content))
-    add(switchGroup(content, {
+    local sizes = switchGroup(content, {
       key = "lfgp.sizes",
       field = "sizes",
       columns = 3,
@@ -1577,7 +1767,9 @@ local function build(parent)
         { value = 4, key = "lfgp.size.4" },
         { value = 5, key = "lfgp.size.5" },
       },
-    }))
+    })
+    sizes.fgSection = "size"
+    add(sizes)
     add(levelRow(content))
     add(switchGroup(content, {
       key = "lfgp.playstyle",
@@ -1653,8 +1845,8 @@ local function build(parent)
       size = 32,
       onClick = function()
         local s = state()
-        if S.Run(category, s and s.activities, s and s.noActivities, s and s.languages) then
-          S.ShowList()
+        if S.Run(category, s and s.activities, s and s.noActivities, s and s.languages) and built.results then
+          showView("results")
         end
         H.Ensure()
       end,
@@ -1664,16 +1856,27 @@ local function build(parent)
       icon = "reset",
       variant = "secondary",
       size = 28,
-      onClick = function()
-        local s = state()
-        if s then
-          LB.Reset(s)
-          refreshControls()
-          enqueue("", "apply")
-        end
-      end,
+      onClick = resetFilters,
     })
   end)
+
+  -- Without the results file the panel keeps its criteria view, categories and search; only the list is missing.
+  local results = RS
+      and RS.Build(frame, {
+        claim = function(make)
+          local from = #ns.Focus.items
+          local made = make()
+          for _, item in ipairs(claimFocus(from)) do
+            table.insert(parts.results, item)
+          end
+          if built then
+            rebuildItems()
+          end
+          return made
+        end,
+        onReset = resetFilters,
+      })
+    or nil
 
   local divider = frame:CreateTexture(nil, "ARTWORK")
   ns.Bind(divider, function(t)
@@ -1739,10 +1942,14 @@ local function build(parent)
     reset = reset,
     tabs = tabs,
     tab = "dungeons",
+    views = views,
+    view = "filter",
+    results = results,
     divider = divider,
     grip = grip,
     groups = groups,
     roles = rolesFrame,
+    want = wantFrame,
     languages = languageFrame,
     options = options,
     category = categoryBox,
@@ -1753,22 +1960,17 @@ local function build(parent)
     mine = mine,
   }
   tabs:Select("dungeons")
+  views:Select("filter")
   rebuildItems()
   frame:HookScript("OnHide", function()
-    ns.LfgPanelDock.Sync(nil)
-    built.esc = nil
     if ownFocus() then
       ns.Focus.clear()
     end
   end)
-  -- Esc closes the panel and remembers that it is closed; the key handler above stays.
-  ns.WindowShell.RegisterEsc(frame, function()
-    P.SetOpen(false)
-    return true
-  end)
   ns.Bind(frame, function()
     refreshStatus()
   end)
+  leftover = nil
 end
 
 -- Placing ---------------------------------------------------------------------------------------------------------
@@ -1820,15 +2022,25 @@ local function roomRight(win, x)
   return screen * scaleOf(UIParent) / scaleOf(win) - (edge + x)
 end
 
--- Docked, the panel sits flush at the window and the column of tabs takes room right of the panel.
-local function place(win)
-  built.frame:ClearAllPoints()
+-- Room in pixels right of the window for the panel: docked, the side tabs hang at the panel's right edge, else the
+-- panel sits beside the column of tabs (see Modules/LfgPanelDock.lua).
+local function measureRoom(win)
   local docked = ns.LfgPanelDock.Docked()
-  local x = docked and 0 or columnWidth(win) + GAP
-  built.frame:SetPoint("TOPLEFT", win, "TOPRIGHT", x, 0)
-  built.frame:SetPoint("BOTTOMLEFT", win, "BOTTOMRIGHT", x, 0)
-  local room = roomRight(win, x)
-  built.room = room and docked and room - columnWidth(win, true) or room
+  local room = roomRight(win, docked and 0 or columnWidth(win) + GAP)
+  return room and docked and room - columnWidth(win, true) or room
+end
+
+-- The strip beside the column of tabs when the tabs stay at the window (not docked): SidePanel anchors it flush.
+local function anchorBesideTabs(side)
+  if side.mode ~= "right" or ns.LfgPanelDock.Docked() then
+    return
+  end
+  local win = window()
+  if win then
+    side:ClearAllPoints()
+    side:SetPoint("TOPLEFT", win, "TOPRIGHT", columnWidth(win) + GAP, 0)
+    side:SetPoint("BOTTOMLEFT", win, "BOTTOMRIGHT", columnWidth(win) + GAP, 0)
+  end
 end
 
 -- Showing --------------------------------------------------------------------------------------------------------
@@ -1839,40 +2051,80 @@ local function autoActive()
   return H.Offered() and H.Installed() and not H.Foreign() and not (settings and settings.lfgPanelAuto == false)
 end
 
--- What the player wants: with the automatic panel everything except a close in this window session, otherwise
--- the stored choice of the tab.
-local function intent()
-  if autoActive() then
-    return not dismissed
-  end
+-- What the player chose by hand wins; without a choice the panel opens by itself where the automatic opening is on
+-- (never stored).
+local function isOpen()
   local s = state()
-  return s ~= nil and s.open == true
+  if s and s.panelOpen ~= nil then
+    return s.panelOpen == "open"
+  end
+  return autoActive()
 end
 
--- Whether the panel is wanted: offered, wanted by the player, and the window is open (whatever tab it shows).
+-- Only the player's own toggles are remembered, not the automatic opening, a hide of the window or a reload.
+local function setOpen(open)
+  ns.Store.set("lfgFilter.panelOpen", open and "open" or "closed")
+end
+
+-- Whether the strip is wanted: offered, and the window is open (whatever tab it shows).
 local function wanted()
   local win = window()
-  return state() ~= nil and intent() and H.Offered() and win ~= nil and win:IsShown()
+  return state() ~= nil and H.Offered() and win ~= nil and win:IsShown()
 end
 
--- Esc closes the panel first only when the player opened it (tab or command). An automatic panel stays out of the
--- Esc stack, so Esc closes Blizzard's window and the panel goes with it; it keeps the keyboard for Tab.
-local function applyEsc()
-  local on
-  if autoActive() then
-    on = manual
-  else
-    on = state() ~= nil and state().open == true
+-- Places the strip for its state: the room decides the width of an open panel, the strip lays itself out.
+local function refreshSide()
+  local side, win = built.side, window()
+  built.room = measureRoom(win)
+  local docked = ns.LfgPanelDock.Docked()
+  side.opts.room = docked and columnWidth(win, true) or columnWidth(win) + GAP
+  if side:IsOpen() then
+    side.opts.width = panelWidth()
   end
-  if built.esc == on then
-    return
+  side:Refresh()
+end
+
+-- Strip, header and the content inside it. Strip and panel are our own frames, nothing of the window is written.
+local function build(host)
+  local side = ns.SidePanel.Attach(host, {
+    key = "lfgfilter",
+    title = function()
+      return L["lfgp.title"]
+    end,
+    tip = "lfgp.strip.tip",
+    width = (LB.Layout(state() and state().width or 0, Theme.fontRatio("ui"), nil)),
+    isOpen = isOpen,
+    setOpen = setOpen,
+    build = buildContent,
+    onLayout = function(panel, open)
+      if not built then
+        return
+      end
+      local was = built.frame:IsShown()
+      built.frame:SetShown(open)
+      if open and not was then
+        -- Opened: what the game offers is read now, and the layout follows from it.
+        refreshControls()
+      elseif open then
+        if snapshot == nil or #snapshot.categories == 0 then
+          refreshDungeons()
+        end
+        layout()
+      end
+      anchorBesideTabs(panel)
+    end,
+    onToggle = function()
+      P.Update()
+    end,
+  })
+  if not side then
+    error("group finder window is protected")
   end
-  built.esc = on
-  ns.WindowShell.SetEsc(built.frame, on)
-  if not on and ns.can.propagateKeyboard then
-    ns.PropagateKeys(built.frame, true)
-    pcall(built.frame.EnableKeyboard, built.frame, true)
+  if not built then
+    -- An earlier build raised inside the content: the side panel is there, its content is not.
+    buildContent(side.body)
   end
+  built.side = side
 end
 
 function P.Update()
@@ -1880,7 +2132,6 @@ function P.Update()
   if want and not built and not buildFailed then
     local ok, err = pcall(function()
       build(window())
-      refreshControls()
     end)
     if not ok then
       -- One try per opening by the player, never a loop of half built frames.
@@ -1891,43 +2142,45 @@ function P.Update()
   if built then
     if want then
       H.Ensure()
-      ns.LfgPanelDock.Sync(built.frame)
-      place(window())
-      if not built.frame:IsShown() then
-        refreshControls()
-        built.frame:Show()
-      end
-      -- A tab switch of the window changes the note in the foot; the status lays the panel out again.
+      ns.LfgPanelDock.Sync(built.side)
+      built.side:Show()
+      refreshSide()
       refreshStatus()
-      applyEsc()
     else
-      built.frame:Hide()
+      built.side:Hide()
       ns.LfgPanelDock.Sync(nil)
     end
   end
   if ns.BlizzardLinks and ns.BlizzardLinks.SetSelected then
-    ns.BlizzardLinks.SetSelected("lfg", state() ~= nil and intent() and H.Offered())
+    ns.BlizzardLinks.SetSelected("lfg", state() ~= nil and isOpen() and H.Offered())
   end
 end
 
--- The player opens or closes the panel. With the automatic panel that is a runtime choice for this window
--- session, otherwise it is stored.
+-- The player opens or closes the panel: stored account-wide. Before the strip exists only the choice is stored.
 function P.SetOpen(open)
   open = open == true
-  if autoActive() then
-    dismissed, manual = not open, open
-  elseif state() then
-    ns.Store.set("lfgFilter.open", open)
+  if built and built.side then
+    return built.side:SetOpen(open)
+  end
+  if state() then
+    setOpen(open)
   end
   P.Update()
+  return true
 end
 
 function P.IsOpen()
-  return state() ~= nil and intent()
+  return state() ~= nil and isOpen()
 end
 
+-- Whether the player sees the panel: open, and the window shows.
 function P.IsShown()
-  return built ~= nil and built.frame:IsShown()
+  return built ~= nil and built.frame:IsVisible() == true
+end
+
+-- The side panel (strip and header) around the content, nil before the first opening of the window (test seam).
+function P.Side()
+  return built and built.side
 end
 
 function P.Frame()
@@ -1942,6 +2195,16 @@ end
 -- Width, columns, column widths and foot height of the last layout (test seam).
 function P.Metrics()
   return built and built.metrics or nil
+end
+
+-- The results view with its rows (test seam), nil before the first opening.
+function P.Results()
+  return built and built.results or nil
+end
+
+-- The view shown, "filter" or "results" (test seam).
+function P.View()
+  return built and built.view or nil
 end
 
 -- The search overlay over Blizzard's list, nil before the first search (test seam).
@@ -1959,12 +2222,7 @@ function P.Toggle()
   H.Ensure()
   P.Schedule()
   buildFailed = false
-  -- The automatic panel toggles by what the player sees: an open panel closes, otherwise it opens.
-  local showing = P.IsOpen()
-  if autoActive() then
-    showing = P.IsShown()
-  end
-  P.SetOpen(not showing)
+  P.SetOpen(not P.IsOpen())
   if P.IsOpen() and not P.IsShown() then
     ns.Notify(L["lfgp.where"], "info")
   end
@@ -1974,15 +2232,34 @@ P.Slash = P.Toggle
 
 -- Hooks ------------------------------------------------------------------------------------------------------------
 
--- opening: the group finder window itself, whose every opening starts without a close or a manual open.
+-- opening: the group finder window itself.
 local function hook(frame, opening)
   if type(frame) == "table" and type(frame.HookScript) == "function" then
     pcall(frame.HookScript, frame, "OnShow", function()
       if opening then
-        dismissed, manual = false, false
         ns.Safe("lfg-roles", ns.LfgRoles.Sync)
       end
       ns.Safe("lfg-panel", P.Update)
+      if opening and built and built.frame:IsVisible() then
+        -- Every showing of the window reads what the game offers now (it may have loaded since the last one).
+        lateTries = 0
+        ns.Safe("lfg-panel", function()
+          refreshDungeons()
+          refreshStatus()
+        end)
+      end
+      if opening then
+        -- The game places its window after OnShow (panel management), so the room measured now can be stale: a
+        -- panel sized for it would run off the screen. Measured again once the window sits where it stays.
+        local timer = rawget(_G, "C_Timer")
+        if type(timer) == "table" and type(timer.After) == "function" then
+          pcall(timer.After, 0, function()
+            if built and built.side and built.side:IsVisible() then
+              ns.Safe("lfg-panel", P.Update)
+            end
+          end)
+        end
+      end
     end)
     pcall(frame.HookScript, frame, "OnHide", function()
       ns.Safe("lfg-panel", P.Update)
@@ -2027,6 +2304,14 @@ end
 ns.On("PLAYER_LOGIN", function()
   P.Schedule()
 end)
+-- A new screen size or UI scale changes the room right of the window.
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+  ns.On(event, function()
+    if built and built.side and built.side:IsShown() then
+      ns.Safe("lfg-panel", P.Update)
+    end
+  end)
+end
 ns.On("ADDON_LOADED", function(_, name)
   if name == "Blizzard_GroupFinder_VanillaStyle" then
     P.Schedule()
@@ -2094,7 +2379,7 @@ end)
 -- The game offers other activities, or the player gained a level (the marker moves).
 for _, event in ipairs({ "LFG_LIST_AVAILABILITY_UPDATE", "PLAYER_LEVEL_UP" }) do
   ns.On(event, function()
-    if built and built.frame:IsShown() then
+    if built and built.frame:IsVisible() then
       built.languages.Refresh()
       refreshDungeons()
       refreshStatus()
@@ -2127,5 +2412,15 @@ ns.On("FG_LOCALE_CHANGED", function()
     built.languages.Refresh()
     refreshStatus()
     layout()
+    P.RefreshResults()
   end
 end)
+
+-- The invite state of a row changes with the group and with combat; the rows follow in the next pause.
+for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
+  ns.On(event, function()
+    if built and built.view == "results" and built.frame:IsShown() then
+      ns.Debounce("lfg-panel-results", RESULTS_DELAY, P.RefreshResults)
+    end
+  end)
+end

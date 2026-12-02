@@ -27,6 +27,7 @@ ns.AddLocale("deDE", {
 })
 
 local attempted, loaded = false, false
+local capitalDe -- map id to German capital name, built on first use
 local cached -- { data = table, index = index }
 
 local function inCombat()
@@ -84,7 +85,7 @@ end
 
 -- Forgets the load attempt and the index (tests, and the package banner switched the add-on on).
 function S.Reset()
-  attempted, loaded, cached = false, false, nil
+  attempted, loaded, cached, capitalDe = false, false, nil, nil
 end
 
 ns.On("FG_PACKAGE_CHANGED", function(_, name)
@@ -97,10 +98,27 @@ end)
 
 local zoneCache = {}
 
+-- German names of the capital maps from the travel data (the client map lookup leaves the cities English).
+local function capitalName(map)
+  if not capitalDe then
+    capitalDe = {}
+    local travel = ns.Data and ns.Data.Travel
+    for _, z in ipairs(travel and travel.zones or {}) do
+      if z.k == "capital" and type(z.um) == "number" and type(z.n) == "table" and type(z.n.de) == "string" then
+        capitalDe[z.um] = z.n.de
+      end
+    end
+  end
+  return capitalDe[map]
+end
+
 -- Zone of an entry in the client's language, the English name of the data as the fallback.
 function S.ZoneName(entry)
   if not entry.map then
     return entry.zoneEn
+  end
+  if ns.GetActiveLocale() == "deDE" and capitalName(entry.map) then
+    return capitalName(entry.map)
   end
   local hit = zoneCache[entry.map]
   if not hit then

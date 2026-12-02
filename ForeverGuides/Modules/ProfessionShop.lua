@@ -6,7 +6,7 @@
 --
 -- ns.db.profRoute = {
 --   v = 2,
---   opts = { surcharge, view, autoOpen },        -- the account-wide preferences
+--   opts = { surcharge, view, autoOpen, panelOpen }, -- the account-wide preferences (panelOpen: "open" | "closed")
 --   opts.slug/target/from/stock/all, craft, recipes -- legacy account-wide choices, taken over once (S.MigrateChar)
 --   checked / list = { [characterKey] = ... },   -- legacy account-wide storage, read only once by the migration
 --   optsTaken = true,                            -- the first character took the legacy choices
@@ -51,7 +51,7 @@ ns.AddLocale("enUS", {
   ["profshop.rowHaveOf"] = "Have %d of %d",
   ["profshop.rowHaveInfo"] = "Have %d of %d (stock is not subtracted)",
   ["profshop.rowVendor"] = "Vendor item: buy it at a vendor.",
-  ["price.header"] = "Price:",
+  ["price.header"] = "Auction price",
   ["item.craftCost"] = "Crafting cost",
   ["item.craftCostPart"] = "%s (%d without price)",
   ["item.vendorSell"] = "Vendor",
@@ -66,6 +66,9 @@ ns.AddLocale("enUS", {
   ["price.old"] = "Old data: %d days",
   ["price.stack"] = "AH stack value (%d items): %s",
   ["price.one"] = "AH: %s",
+  ["price.stackLabel"] = "Stack value (%d items)",
+  ["price.oneLabel"] = "AH",
+  ["price.addonLabel"] = "Price addon",
   ["price.other"] = "Other auction houses",
   ["price.otherLine"] = "%s %s",
   ["price.ageToday"] = "today",
@@ -95,7 +98,7 @@ ns.AddLocale("deDE", {
   ["profshop.rowHaveOf"] = "Vorhanden %d von %d",
   ["profshop.rowHaveInfo"] = "Vorhanden %d von %d (Bestand nicht abgezogen)",
   ["profshop.rowVendor"] = "Händlerware: beim Händler kaufen.",
-  ["price.header"] = "Preis:",
+  ["price.header"] = "AH-Preis",
   ["item.craftCost"] = "Herstellungskosten",
   ["item.craftCostPart"] = "%s (%d ohne Preis)",
   ["item.vendorSell"] = "Händler",
@@ -110,6 +113,9 @@ ns.AddLocale("deDE", {
   ["price.old"] = "Alte Daten: %d Tage",
   ["price.stack"] = "Stapelwert im AH (%d Stück): %s",
   ["price.one"] = "AH: %s",
+  ["price.stackLabel"] = "Stapelwert (%d Stück)",
+  ["price.oneLabel"] = "AH",
+  ["price.addonLabel"] = "Preisaddon",
   ["price.other"] = "Andere Auktionshäuser",
   ["price.otherLine"] = "%s %s",
   ["price.ageToday"] = "heute",
@@ -118,7 +124,7 @@ ns.AddLocale("deDE", {
   ["price.legacyOnly"] = "Älterer Scan",
 })
 
-local DEFAULTS = { stock = true, all = false, autoOpen = true }
+local DEFAULTS = { stock = true, all = false, autoOpen = true, arcaniteRod = false }
 local VIEWS = { combined = true, reason = true }
 
 -- Saved state ---------------------------------------------------------------------------------
@@ -178,7 +184,10 @@ end
 
 -- Per character: slug (a known slug), target and from (whole skill, nil = automatic), stock (take the
 -- stock off), all (stock of all characters). Account-wide preferences: surcharge (percent), view ("combined" | "reason", one choice
--- for every list window), autoOpen (the list opens by itself at the auction house).
+-- for every list window), autoOpen (the list opens by itself at the auction house), panelOpen ("open" | "closed" | nil:
+-- what the player last chose by hand for the auction house panel, nil = not chosen yet), planMode ("yellow" | "cheapest",
+-- how the dynamic profession plan levels, see ProfessionPlan.lua), arcaniteRod (the optional Runed Arcanite Rod
+-- step of the standard enchanting route is included, default off).
 local CHAR_OPTS = { slug = true, target = true, from = true, stock = true, all = true }
 
 local function optsOf(key)
@@ -195,11 +204,20 @@ function S.Option(key)
     return R.Surcharge(v)
   elseif key == "view" then
     return VIEWS[v] and v or "combined"
+  elseif key == "panelOpen" then
+    return (v == "open" or v == "closed") and v or nil
+  elseif key == "planMode" then
+    return v == "cheapest" and v or "yellow"
   end
   if type(v) == "boolean" then
     return v
   end
   return DEFAULTS[key] == true
+end
+
+-- The optional route steps that are switched on (see R.Resolve).
+Data.Flags = function()
+  return { arcaniteRod = S.Option("arcaniteRod") }
 end
 
 -- Validates and stores; nil (or "") clears target and from. Returns the stored value.
@@ -213,8 +231,14 @@ function S.SetOption(key, value)
     opts.surcharge = R.Surcharge(value)
   elseif key == "view" then
     opts.view = VIEWS[value] and value or nil
-  elseif key == "stock" or key == "all" or key == "autoOpen" then
+  elseif key == "planMode" then
+    opts.planMode = value == "cheapest" and value or nil
+  elseif key == "stock" or key == "all" or key == "autoOpen" or key == "arcaniteRod" then
     opts[key] = value == true
+  elseif key == "panelOpen" then
+    opts.panelOpen = (value == "open" or value == "closed") and value or nil
+    -- Nothing shows this value, so no listener needs to repaint for it.
+    return S.Option(key)
   else
     return nil
   end
@@ -445,6 +469,10 @@ local function stockOf()
   return R.Stock(inventory, keys, S.Option("all"))
 end
 
+-- The shared helpers of the profession plan adapter (ProfessionPlan.lua).
+S.Stock = stockOf
+S.CharacterKey = characterKey
+
 -- Shopping list connection and prices --------------------------------------------------------------
 
 function S.ListApiReady()
@@ -570,15 +598,19 @@ function S.PriceMark(info)
     or ""
 end
 
+local DATE_COLOR = "|cff8c8c8c"
+
 -- Adds "Lowest" and, when the entry has them, "Median" and "Highest", each with its own date.
 local function entryLines(lines, e, prefix)
   local L = ns.L
   local function add(key, label, copper, at)
     local text = string.format(L["price.line"], L[label], money(copper))
+    local right = money(copper)
     if at then
       text = text .. " " .. string.format(L["price.asOf"], dateText(at))
+      right = right .. "  " .. DATE_COLOR .. dateText(at) .. "|r"
     end
-    lines[#lines + 1] = { key = prefix .. key, text = text }
+    lines[#lines + 1] = { key = prefix .. key, text = text, left = L[label], right = right }
   end
   add("min", "price.min", e.min, tonumber(e.minAt))
   local scanAt = tonumber(e.scanAt)
@@ -639,7 +671,12 @@ function S.PriceLines(itemId, stack)
   local L = ns.L
   local lines = { { key = "header", text = L["price.header"] } }
   if info.source == "addon" then
-    lines[#lines + 1] = { key = "addon", text = string.format(L["price.addon"], money(info.unit)) }
+    lines[#lines + 1] = {
+      key = "addon",
+      text = string.format(L["price.addon"], money(info.unit)),
+      left = L["price.addonLabel"],
+      right = money(info.unit),
+    }
   else
     local e = info.info
     entryLines(lines, e, "")
@@ -657,9 +694,11 @@ function S.PriceLines(itemId, stack)
   end
   if type(stack) == "number" and stack >= 1 then
     local count = math.floor(stack)
-    local text = count == 1 and string.format(L["price.one"], money(info.unit))
-      or string.format(L["price.stack"], count, money(count * info.unit))
-    lines[#lines + 1] = { key = "stack", text = text, total = count > 1 }
+    local value = count == 1 and info.unit or count * info.unit
+    local text = count == 1 and string.format(L["price.one"], money(value))
+      or string.format(L["price.stack"], count, money(value))
+    local left = count == 1 and L["price.oneLabel"] or string.format(L["price.stackLabel"], count)
+    lines[#lines + 1] = { key = "stack", text = text, left = left, right = money(value), total = count > 1 }
   end
   if priceSettings().showOther == true then
     for _, line in ipairs(otherLines(itemId, info.houseKey)) do
@@ -691,6 +730,12 @@ end
 -- Icon of an item from the client, nil while it is not known.
 function S.ItemIcon(itemId)
   return call(itemApi("GetItemIconByID"), itemId) or select(5, call(itemApi("GetItemInfoInstant"), itemId))
+end
+
+-- Icon of a spell from the client, nil while it is not known.
+function S.SpellIcon(spellId)
+  local api = rawget(_G, "C_Spell")
+  return call(type(api) == "table" and api.GetSpellTexture or rawget(_G, "GetSpellTexture"), spellId)
 end
 
 -- Cost of one craft of the item at auction prices: copper and the number of reagents without a price, nil
@@ -783,7 +828,7 @@ function S.PriceTooltip(owner, line)
   for _, l in ipairs(lines) do
     local color = MUTED_LINES[l.key] and "textMuted" or l.key == "otherHeader" and "accent" or nil
     out[#out + 1] = { text = l.text, color = color }
-    if l.right then
+    if l.key == "other" then
       out[#out].left, out[#out].right, out[#out].text = l.left, l.right, nil
     end
   end
@@ -1169,7 +1214,13 @@ local function findRecipe(id, slug)
     local data, list = Access.Get(one)
     local r = list and indexOf(list)[id]
     if r then
-      return { mats = r.mats, out = 1, items = type(data.items) == "table" and data.items or nil }
+      return {
+        mats = r.mats,
+        out = 1,
+        items = type(data.items) == "table" and data.items or nil,
+        slug = one,
+        spell = r.s,
+      }
     end
   end
 end
@@ -1214,7 +1265,16 @@ local function finishPlan(plan)
     local memo = {}
     local function recipeOf(id)
       if memo[id] == nil then
-        memo[id] = findRecipe(id, plan.slug) or false
+        local r = findRecipe(id, plan.slug)
+        if r and not PL.CanCraft({
+          chosen = charStore().craft[id] == "craft",
+          sameRoute = r.slug == plan.slug,
+          hasProfession = S.Skill(r.slug) ~= nil,
+          knows = ns.RecipeKnown ~= nil and ns.RecipeKnown.OwnHas(r.spell) == true,
+        }) then
+          r = nil
+        end
+        memo[id] = r or false
       end
       return memo[id] or nil
     end

@@ -1,10 +1,13 @@
--- The right side of the window "My catches": a column of figure tiles, fish lines with icon, name, count and a bar for
--- the share, place lines the same way, and the recipe lines. It draws blocks that JournalView hands over, it
--- knows no ledger. The same helpers give the rows of the list their item tooltip and their click.
+-- The parts of the catch journal that draw figures: a grid of tiles, a bar for a share, tables of fish or places
+-- (icon, name, count, share with bar, best session, last catch) and of recipes, the one action button, and the item
+-- tooltip and chat link of a fish. The panel draws blocks that TabJournal hands over and knows no ledger; the same
+-- helpers serve other tabs.
 --
--- Blocks: { kind = "title", name, id, quality, info = { title, text } }, { kind = "tiles", tiles = { { label,
--- value, long, tip, share, span } } }, { kind = "heading", text }, { kind = "rows", rows = { { id | key, name,
--- quality, n, pct, share, line, tip } } }, { kind = "uses", rows = { { text, result } } }, { kind = "text", text }.
+-- Blocks: { kind = "title", name, id, quality }, { kind = "tiles", tiles = { { label, value, long, tip, share,
+-- span } } } (D.Tile builds one, D.ValueTile the worth of an item), { kind = "heading", text }, { kind = "rows",
+-- head = "fish" | "place", rows = { { id | key, name, quality, n, pct, share, best, last, line } } },
+-- { kind = "uses", rows = { { text, name, profession, skill, qty, result } } }, { kind = "text", text },
+-- { kind = "link", key, onClick }.
 local _, fish = ...
 if not fish.FG then
   return
@@ -17,9 +20,54 @@ local Logic, Game = fish.JournalLogic, fish.Game
 local D = {}
 fish.JournalDetail = D
 
-local TILE_H, TILE_GAP = 40, 4
-local ROW_H, ICON, TITLE_H, USE_H = 40, 28, 40, 32
-local COUNT_W, PCT_W = 38, 58
+FG.AddLocale("enUS", {
+  ["fishj.tip.fish"] = "Click: show this fish. Shift+click: link in chat.",
+  ["fishj.tip.place"] = "Click: show this place.",
+  ["fishj.tip.link"] = "Shift+click: link in chat.",
+  ["fishj.t.value"] = "Value",
+  ["fishj.t.valueLong"] = "Value per piece",
+  ["fishj.t.valueText"] = "Vendor %s, auction %s",
+  ["fishj.t.noAh"] = "No auction price known. Visit the auction house or scan.",
+  ["fishj.t.noVendor"] = "No vendor price known yet.",
+  ["fishj.col.place"] = "Place",
+  ["fishj.col.fish"] = "Fish",
+  ["fishj.col.count"] = "Caught",
+  ["fishj.col.share"] = "Share",
+  ["fishj.col.best"] = "Best session",
+  ["fishj.col.last"] = "Last",
+  ["fishj.col.recipe"] = "Recipe",
+  ["fishj.col.prof"] = "Profession",
+  ["fishj.col.skill"] = "Skill",
+  ["fishj.col.qty"] = "Needed",
+})
+
+FG.AddLocale("deDE", {
+  ["fishj.tip.fish"] = "Klick: diesen Fisch zeigen. Umschalt-Klick: Link in den Chat.",
+  ["fishj.tip.place"] = "Klick: diesen Fundort zeigen.",
+  ["fishj.tip.link"] = "Umschalt-Klick: Link in den Chat.",
+  ["fishj.t.value"] = "Wert",
+  ["fishj.t.valueLong"] = "Wert pro Stück",
+  ["fishj.t.valueText"] = "Händler %s, AH %s",
+  ["fishj.t.noAh"] = "Kein Auktionspreis bekannt. Besuche das Auktionshaus oder scanne.",
+  ["fishj.t.noVendor"] = "Noch kein Händlerpreis bekannt.",
+  ["fishj.col.place"] = "Fundort",
+  ["fishj.col.fish"] = "Fisch",
+  ["fishj.col.count"] = "Gefangen",
+  ["fishj.col.share"] = "Anteil",
+  ["fishj.col.best"] = "Beste Sitzung",
+  ["fishj.col.last"] = "Zuletzt",
+  ["fishj.col.recipe"] = "Rezept",
+  ["fishj.col.prof"] = "Beruf",
+  ["fishj.col.skill"] = "Skill",
+  ["fishj.col.qty"] = "Menge",
+})
+
+-- The sign for a figure that is not known; an en dash, never an em dash.
+D.UNKNOWN = "\226\128\147"
+
+local TILE_H, TILE_GAP, TILE_PAD, TILE_BAR, TILE_MIN = 44, 6, 6, 4, 100
+local ROW_H, HEAD_H, ICON, TITLE_H = 26, 22, 18, 40
+local BAR_W, CELL_GAP, NAME_MIN = 48, 12, 110
 
 -- Item helpers ------------------------------------------------------------------------------------------------------
 
@@ -61,6 +109,43 @@ function D.Click(id, name, action)
     action()
   end
   return false
+end
+
+-- Figure tiles -----------------------------------------------------------------------------------------------------
+
+-- A figure tile. label is the short name, extra.long the full name of the figure (tooltip and plain text), extra.tip a
+-- sentence for the tooltip, extra.share draws a bar, extra.span = 2 takes a whole row.
+function D.Tile(label, value, extra)
+  extra = extra or {}
+  return {
+    label = label,
+    long = extra.long,
+    tip = extra.tip,
+    value = value,
+    share = extra.share,
+    span = extra.span,
+    plain = (extra.long or label) .. ": " .. value,
+  }
+end
+
+-- What one piece of an item is worth: vendor and auction price, a dash where one is unknown (the tooltip says what to
+-- do about the auction price). A whole row wide.
+function D.ValueTile(id)
+  local price = fish.Price and fish.Price.Unit(id) or {}
+  local function money(copper)
+    return copper and FG.CostLogic.Format(copper) or D.UNKNOWN
+  end
+  local tip
+  if not price.ah then
+    tip = L["fishj.t.noAh"]
+  elseif not price.vendor then
+    tip = L["fishj.t.noVendor"]
+  end
+  return D.Tile(
+    L["fishj.t.value"],
+    string.format(L["fishj.t.valueText"], money(price.vendor), money(price.ah)),
+    { long = L["fishj.t.valueLong"], tip = tip, span = 2 }
+  )
 end
 
 -- Bars --------------------------------------------------------------------------------------------------------------
@@ -123,6 +208,24 @@ end
 
 -- Pieces -------------------------------------------------------------------------------------------------------------
 
+local function scaled(px)
+  local K = FG.PageKit
+  return K and K.scaledHeight and K.scaledHeight(px) or px
+end
+
+local function textHeight(fs)
+  return math.ceil(fs:GetStringHeight() or 0)
+end
+
+-- The natural width of a single line of text, whatever width the string had before.
+local function textWidth(fs)
+  if not fs or not fs:IsShown() then
+    return 0
+  end
+  fs:SetWidth(0)
+  return math.ceil(fs:GetStringWidth() or 0)
+end
+
 local function newTile(parent)
   local tile = CreateFrame("Frame", nil, parent)
   tile:SetHeight(TILE_H)
@@ -132,19 +235,21 @@ local function newTile(parent)
   FG.Bind(tile, function(self)
     self.bg:SetColorTexture(Theme.color("surface2", 1))
   end)
-  tile.label = W.Text(tile, { role = "micro", color = "textSecondary" })
-  tile.label:SetPoint("TOPLEFT", 6, -4)
-  tile.label:SetPoint("TOPRIGHT", -6, -4)
+  tile.label = W.Text(tile, { role = "small", color = "textSecondary" })
+  tile.label:SetPoint("TOPLEFT", TILE_PAD, -TILE_PAD)
+  tile.label:SetPoint("TOPRIGHT", -TILE_PAD, -TILE_PAD)
+  tile.label:SetWordWrap(false)
   tile.value = W.Text(tile, { role = "ui", color = "text" })
   tile.value:SetPoint("TOPLEFT", tile.label, "BOTTOMLEFT", 0, -2)
-  tile.value:SetPoint("RIGHT", tile, "RIGHT", -6, 0)
-  tile.bar = D.NewBar(tile, 4)
-  tile.bar:SetPoint("BOTTOMLEFT", 6, 4)
-  tile.bar:SetPoint("BOTTOMRIGHT", -6, 4)
+  tile.value:SetPoint("RIGHT", tile, "RIGHT", -TILE_PAD, 0)
+  tile.value:SetWordWrap(false)
+  tile.bar = D.NewBar(tile, TILE_BAR)
+  tile.bar:SetPoint("BOTTOMLEFT", TILE_PAD, TILE_PAD)
+  tile.bar:SetPoint("BOTTOMRIGHT", -TILE_PAD, TILE_PAD)
   tile:SetScript("OnEnter", function(self)
     local data = self.data
-    if data and (data.tip or data.long) then
-      FG.ShowTooltip(self, data.long or data.label, data.tip)
+    if data then
+      FG.ShowTooltip(self, data.long or data.label, data.tip, { lines = { data.value } })
     end
   end)
   tile:SetScript("OnLeave", FG.HideTooltip)
@@ -165,8 +270,6 @@ local function newTitle(parent)
   title.icon = title:CreateTexture(nil, "ARTWORK")
   title.icon:SetSize(34, 34)
   title.icon:SetPoint("TOPLEFT", 0, -3)
-  title.info = W.InfoButton(title, "fishj.d.openTitle", "fishj.d.open")
-  title.info:SetPoint("TOPRIGHT", -2, -3)
   title.name = W.Text(title, { role = "h3", color = "text", wrap = true })
   title.name:SetPoint("TOPLEFT", title.icon, "TOPRIGHT", 6, -2)
   title.name:SetPoint("RIGHT", title, "RIGHT", -2, 0)
@@ -196,7 +299,123 @@ local function newTitle(parent)
   return title
 end
 
--- A line of the detail: icon (fish only), name, count, bar and the share as a number.
+-- Tables -------------------------------------------------------------------------------------------------------------
+
+-- Columns of the detail tables. Every column is as wide as its widest text, `grow` takes the rest, `lead` is room
+-- before the text (the bar of the share), `drop` columns leave, lowest first, while the grow column is too narrow.
+local ROW_COLS = {
+  { id = "name", grow = true },
+  { id = "count", key = "fishj.col.count", right = true },
+  { id = "share", key = "fishj.col.share", right = true, lead = BAR_W },
+  { id = "best", key = "fishj.col.best", right = true, drop = 1 },
+  { id = "last", key = "fishj.col.last", right = true, drop = 2 },
+}
+local USE_COLS = {
+  { id = "name", key = "fishj.col.recipe", grow = true },
+  { id = "prof", key = "fishj.col.prof", drop = 2 },
+  { id = "skill", key = "fishj.col.skill", right = true, drop = 1 },
+  { id = "qty", key = "fishj.col.qty", right = true },
+}
+
+-- The x and width of every shown column for a table `width` wide. head and rows have cells = { [id] = text }.
+local function columnLayout(cols, head, rows, width)
+  local natural, shown = {}, {}
+  for _, col in ipairs(cols) do
+    shown[col.id] = true
+    if not col.grow then
+      local w = textWidth(head.cells[col.id])
+      for _, row in ipairs(rows) do
+        local lead = col.lead and col.lead + CELL_GAP / 2 or 0
+        w = math.max(w, textWidth(row.cells[col.id]) + lead)
+      end
+      natural[col.id] = w
+    end
+  end
+  local function rest()
+    local used, n = 0, 0
+    for _, col in ipairs(cols) do
+      if shown[col.id] then
+        n = n + 1
+        used = used + (natural[col.id] or 0)
+      end
+    end
+    return width - used - CELL_GAP * (n - 1)
+  end
+  local droppable = {}
+  for _, col in ipairs(cols) do
+    if col.drop then
+      droppable[#droppable + 1] = col
+    end
+  end
+  table.sort(droppable, function(a, b)
+    return a.drop < b.drop
+  end)
+  for _, col in ipairs(droppable) do
+    if rest() >= scaled(NAME_MIN) then
+      break
+    end
+    shown[col.id] = false
+  end
+  local lay, x = {}, 0
+  for _, col in ipairs(cols) do
+    if shown[col.id] then
+      local w = col.grow and math.max(40, rest()) or natural[col.id]
+      lay[col.id] = { x = x, w = w }
+      x = x + w + CELL_GAP
+    end
+  end
+  return lay
+end
+
+-- Puts every cell of a row (or the header) into its column; hidden columns hide their cell. `leads` gives the room
+-- a cell keeps free on its left (an icon).
+local function placeCells(frame, cols, lay, leads)
+  for _, col in ipairs(cols) do
+    local fs, slot = frame.cells[col.id], lay[col.id]
+    if fs then
+      fs:SetShown(slot ~= nil)
+      if slot then
+        local lead = (leads and leads[col.id]) or 0
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", frame, "LEFT", slot.x + lead, 0)
+        fs:SetWidth(math.max(1, slot.w - lead))
+      end
+    end
+  end
+end
+
+-- The header of a table: one caption per column and a rule under it.
+local function newHead(parent)
+  local head = CreateFrame("Frame", nil, parent)
+  head.cells = {}
+  head.rule = head:CreateTexture(nil, "ARTWORK")
+  head.rule:SetHeight(1)
+  head.rule:SetPoint("BOTTOMLEFT")
+  head.rule:SetPoint("BOTTOMRIGHT")
+  FG.Bind(head, function(self)
+    self.rule:SetColorTexture(Theme.fillColor("line"))
+  end)
+  -- Captions are made on first use, the two tables share the pool.
+  function head:Set(cols, keys)
+    for _, fs in pairs(self.cells) do
+      fs:Hide()
+    end
+    for _, col in ipairs(cols) do
+      local fs = self.cells[col.id]
+      if not fs then
+        fs = W.Meta(self, {})
+        fs:SetWordWrap(false)
+        self.cells[col.id] = fs
+      end
+      fs:SetJustifyH(col.right and "RIGHT" or "LEFT")
+      fs:SetText(L[keys[col.id] or col.key])
+      fs:Show()
+    end
+  end
+  return head
+end
+
+-- A line of a detail table: icon (fish only) and name, count, the share as bar and number, best session, last catch.
 local function newRow(parent)
   local row = CreateFrame("Button", nil, parent)
   row:SetHeight(ROW_H)
@@ -204,21 +423,21 @@ local function newRow(parent)
   row.hover:SetAllPoints()
   row.hover:Hide()
   FG.Bind(row, function(self)
-    self.hover:SetColorTexture(Theme.color("accent", 0.14))
+    self.hover:SetColorTexture(Theme.fillColor("hover"))
   end)
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(ICON, ICON)
-  row.icon:SetPoint("LEFT", 2, 0)
-  row.count = W.Text(row, { role = "ui", color = "accent2", justify = "RIGHT" })
-  row.count:SetPoint("TOPRIGHT", -4, -5)
-  row.count:SetWidth(COUNT_W)
+  row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   row.name = W.Text(row, { role = "ui", color = "text" })
-  row.name:SetPoint("TOPRIGHT", row.count, "TOPLEFT", -4, 0)
-  row.pct = W.Text(row, { role = "micro", color = "textSecondary", justify = "RIGHT" })
-  row.pct:SetPoint("BOTTOMRIGHT", -4, 5)
-  row.pct:SetWidth(PCT_W)
+  row.count = W.Text(row, { role = "ui", color = "text", justify = "RIGHT" })
+  row.pct = W.Text(row, { role = "ui", color = "textSecondary", justify = "RIGHT" })
+  row.best = W.Text(row, { role = "ui", color = "textSecondary", justify = "RIGHT" })
+  row.last = W.Text(row, { role = "ui", color = "textSecondary", justify = "RIGHT" })
+  for _, fs in ipairs({ row.name, row.count, row.pct, row.best, row.last }) do
+    fs:SetWordWrap(false)
+  end
+  row.cells = { name = row.name, count = row.count, share = row.pct, best = row.best, last = row.last }
   row.bar = D.NewBar(row, 6)
-  row.bar:SetPoint("BOTTOMRIGHT", row.pct, "BOTTOMLEFT", -6, 2)
   row:SetScript("OnEnter", function(self)
     self.hover:Show()
     local data = self.data
@@ -255,24 +474,27 @@ local function newRow(parent)
   return row
 end
 
+-- A recipe line: the result icon and the recipe name, profession, the skill it needs and how many fish.
 local function newUse(parent)
   local use = CreateFrame("Button", nil, parent)
-  use:SetHeight(USE_H)
+  use:SetHeight(ROW_H)
   use.hover = use:CreateTexture(nil, "BACKGROUND")
   use.hover:SetAllPoints()
   use.hover:Hide()
   FG.Bind(use, function(self)
-    self.hover:SetColorTexture(Theme.color("accent", 0.14))
+    self.hover:SetColorTexture(Theme.fillColor("hover"))
   end)
   use.icon = use:CreateTexture(nil, "ARTWORK")
-  use.icon:SetSize(22, 22)
-  use.icon:SetPoint("LEFT", 2, 0)
-  use.text = W.Text(use, { role = "ui", color = "text", wrap = true })
-  use.text:SetPoint("LEFT", use.icon, "RIGHT", 6, 0)
-  use.text:SetPoint("RIGHT", use, "RIGHT", -2, 0)
-  if use.text.SetMaxLines then
-    use.text:SetMaxLines(2)
+  use.icon:SetSize(ICON, ICON)
+  use.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  use.text = W.Text(use, { role = "ui", color = "text" })
+  use.prof = W.Text(use, { role = "ui", color = "textSecondary" })
+  use.skill = W.Text(use, { role = "ui", color = "textSecondary", justify = "RIGHT" })
+  use.qty = W.Text(use, { role = "ui", color = "text", justify = "RIGHT" })
+  for _, fs in ipairs({ use.text, use.prof, use.skill, use.qty }) do
+    fs:SetWordWrap(false)
   end
+  use.cells = { name = use.text, prof = use.prof, skill = use.skill, qty = use.qty }
   use:SetScript("OnEnter", function(self)
     self.hover:Show()
     local data = self.data
@@ -302,12 +524,18 @@ end
 
 -- The panel -----------------------------------------------------------------------------------------------------------
 
--- hooks: onFish(id) and onPlace(key) for a click on a line.
-function D.Create(parent, hooks)
+-- hooks: onFish(id) and onPlace(key) for a click on a line. opts.content: draw into this frame (the content of a
+-- scroll area of the caller, whose width the caller sets) instead of a scroll area of the panel; Render then answers the
+-- height and wants the width.
+function D.Create(parent, hooks, opts)
   local panel = { hooks = hooks, pools = {} }
-  local area = W.ScrollArea(parent)
-  local content = area.content
-  panel.area = area
+  local area
+  local content = opts and opts.content
+  if not content then
+    area = W.ScrollArea(parent)
+    content = area.content
+    panel.area = area
+  end
 
   local function take(kind, make)
     local pool = panel.pools[kind]
@@ -335,6 +563,48 @@ function D.Create(parent, hooks)
     end
   end
 
+  local function width()
+    return math.max(1, math.floor(panel.width or content:GetWidth() or 1))
+  end
+
+  -- A table under y: the header with `keys` captions, then the lines; answers the height.
+  local function drawTable(cols, keys, lines, y, leads)
+    local head = take("head", newHead)
+    head:Set(cols, keys)
+    local lay = columnLayout(cols, head, lines, width())
+    local headH = scaled(HEAD_H)
+    for _, col in ipairs(cols) do
+      headH = math.max(headH, textHeight(head.cells[col.id]) + 6)
+    end
+    place(head, y, headH)
+    placeCells(head, cols, lay)
+    local top = y + headH + 2
+    for _, line in ipairs(lines) do
+      local rowH = math.max(scaled(ROW_H), textHeight(line.cells.name) + 8)
+      place(line, top, rowH)
+      placeCells(line, cols, lay, leads(line))
+      if line.icon then
+        line.icon:ClearAllPoints()
+        line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
+      end
+      if line.bar then
+        local slot = lay.share
+        line.bar:SetShown(slot ~= nil)
+        if slot then
+          line.bar:ClearAllPoints()
+          line.bar:SetPoint("LEFT", line, "LEFT", slot.x, 0)
+          line.bar:SetWidth(BAR_W)
+          line.pct:SetWidth(math.max(1, slot.w - BAR_W - CELL_GAP / 2))
+          line.pct:ClearAllPoints()
+          line.pct:SetPoint("RIGHT", line, "LEFT", slot.x + slot.w, 0)
+          line.bar:SetShare(line.data.share, line.data.line)
+        end
+      end
+      top = top + rowH
+    end
+    return top - y + 6
+  end
+
   local builders = {}
 
   function builders.title(block, y)
@@ -357,116 +627,147 @@ function D.Create(parent, hooks)
       block.id and 6 or 2,
       -2
     )
-    title.name:SetPoint("RIGHT", block.info and title.info or title, block.info and "LEFT" or "RIGHT", -4, 0)
-    title.info:SetShown(block.info ~= nil)
-    return TITLE_H + 4
+    title.name:SetPoint("RIGHT", title, "RIGHT", -4, 0)
+    local nameW = width() - (block.id and 40 or 2) - 4
+    local height = math.max(TITLE_H, W.FitLabel(title.name, nameW) + 6)
+    title:SetHeight(height)
+    return height + 6
   end
 
-  -- Tiles go two to a row, a tile with span 2 takes a whole row.
+  -- Tiles fill a grid of four columns (two on a narrow pane); a tile with span 2 takes two of them. All tiles of the
+  -- grid share the height of the tallest, which follows the fonts so no label is cut at the top.
   function builders.tiles(block, y)
-    local top, tiles, index = y, block.tiles, 1
-    while index <= #tiles do
-      local pair = { tiles[index] }
-      if pair[1].span ~= 2 and tiles[index + 1] and tiles[index + 1].span ~= 2 then
-        pair[2] = tiles[index + 1]
+    local full = width()
+    local cols = full >= 4 * TILE_MIN + 3 * TILE_GAP and 4 or 2
+    local cell = (full - (cols - 1) * TILE_GAP) / cols
+    local made = {}
+    local height = scaled(TILE_H)
+    for _, data in ipairs(block.tiles) do
+      local tile = take("tile", newTile)
+      tile.data = data
+      tile.label:SetText(data.label)
+      tile.value:SetText(data.value)
+      if data.share ~= nil then
+        tile.bar:SetShare(data.share, data.plain)
+        tile.bar:Show()
+      else
+        tile.bar:Hide()
       end
-      index = index + #pair
-      for slot, data in ipairs(pair) do
-        local tile = take("tile", newTile)
-        tile.data = data
-        tile:ClearAllPoints()
-        if #pair == 1 then
-          tile:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
-          tile:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -top)
-        elseif slot == 1 then
-          tile:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
-          tile:SetPoint("TOPRIGHT", content, "TOP", -TILE_GAP / 2, -top)
-        else
-          tile:SetPoint("TOPLEFT", content, "TOP", TILE_GAP / 2, -top)
-          tile:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -top)
-        end
-        tile.label:SetText(data.label)
-        tile.value:SetText(data.value)
-        if data.share ~= nil then
-          tile.bar:SetShare(data.share, data.plain)
-          tile.bar:Show()
-        else
-          tile.bar:Hide()
-        end
+      local need = 2 * TILE_PAD + textHeight(tile.label) + 2 + textHeight(tile.value)
+      if data.share ~= nil then
+        need = need + TILE_BAR + 4
       end
-      top = top + TILE_H + TILE_GAP
+      height = math.max(height, need)
+      made[#made + 1] = tile
     end
-    return top - y + 4
+    local col, line = 0, 0
+    for _, tile in ipairs(made) do
+      local span = math.min(cols, tile.data.span or 1)
+      if col + span > cols then
+        col, line = 0, line + 1
+      end
+      tile:ClearAllPoints()
+      tile:SetPoint("TOPLEFT", content, "TOPLEFT", math.floor(col * (cell + TILE_GAP)), -(y + line * (height + TILE_GAP)))
+      tile:SetSize(math.floor(span * cell + (span - 1) * TILE_GAP), height)
+      col = col + span
+    end
+    return (line + 1) * (height + TILE_GAP) - TILE_GAP + 10
   end
 
   function builders.heading(block, y)
     local heading = take("heading", newHeading)
     heading:ClearAllPoints()
-    heading:SetPoint("TOPLEFT", content, "TOPLEFT", 2, -(y + 2))
-    heading:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -(y + 2))
+    heading:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y + 4))
+    heading:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -(y + 4))
     heading:SetText(block.text)
-    return 22
+    return math.max(24, textHeight(heading) + 10)
   end
 
   function builders.rows(block, y)
-    local top = y
+    local lines = {}
     for _, data in ipairs(block.rows) do
       local row = take("row", newRow)
-      place(row, top)
       row.data = data
       row.count:SetText(tostring(data.n))
       row.pct:SetText(data.pct or "")
-      row.bar:SetShare(data.share, data.line)
-      row.name:ClearAllPoints()
+      row.best:SetText(data.best or "")
+      row.last:SetText(data.last or "")
       if data.id then
         row.icon:SetTexture(Game.ItemIcon(data.id))
         row.icon:Show()
-        row.name:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 6, -2)
         row.name:SetText(D.ColorName(data.name, data.quality))
       else
         row.icon:Hide()
-        row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -5)
         row.name:SetText(data.name)
       end
-      row.name:SetPoint("TOPRIGHT", row.count, "TOPLEFT", -4, 0)
-      row.bar:ClearAllPoints()
-      row.bar:SetPoint("BOTTOMLEFT", data.id and ICON + 10 or 4, 7)
-      row.bar:SetPoint("BOTTOMRIGHT", row.pct, "BOTTOMLEFT", -6, 2)
-      top = top + ROW_H
+      lines[#lines + 1] = row
     end
-    return top - y + 2
+    local keys = { name = block.head == "fish" and "fishj.col.fish" or "fishj.col.place" }
+    return drawTable(ROW_COLS, keys, lines, y, function(row)
+      return { name = row.data.id and ICON + 6 or 0 }
+    end)
   end
 
   function builders.uses(block, y)
-    local top = y
+    local lines = {}
     for _, data in ipairs(block.rows) do
       local use = take("use", newUse)
-      place(use, top)
       use.data = data
-      use.text:SetText(data.text)
+      use.text:SetText(data.name or data.text)
+      use.prof:SetText(data.profession or "")
+      use.skill:SetText(data.skill and tostring(data.skill) or "")
+      use.qty:SetText(data.qty and tostring(data.qty) or "")
       if data.result then
         use.icon:SetTexture(Game.ItemIcon(data.result))
         use.icon:Show()
       else
         use.icon:Hide()
       end
-      top = top + USE_H
+      lines[#lines + 1] = use
     end
-    return top - y + 2
+    return drawTable(USE_COLS, {}, lines, y, function(use)
+      return { name = use.data.result and ICON + 6 or 0 }
+    end)
   end
 
   function builders.text(block, y)
     local note = take("note", newNote)
     note:ClearAllPoints()
-    note:SetPoint("TOPLEFT", content, "TOPLEFT", 2, -(y + 2))
-    note:SetPoint("TOPRIGHT", content, "TOPRIGHT", -2, -(y + 2))
+    note:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y + 2))
     note:SetText(block.text)
-    return math.max(16, (note:GetStringHeight() or 14)) + 8
+    return math.max(16, W.FitLabel(note, width())) + 8
   end
 
-  -- Draws the blocks, in order, from the top. An empty list leaves the panel empty.
-  function panel:Render(blocks)
+  -- The one action of the detail: block.key is its locale key, block.onClick what it does.
+  function builders.link(block, y)
+    local link = take("link", function(holder)
+      local button
+      button = W.Button(holder, {
+        key = block.key,
+        opens = true,
+        variant = "primary",
+        width = 200,
+        onClick = function()
+          if button.action then
+            button.action()
+          end
+        end,
+      })
+      return button
+    end)
+    link.action = block.onClick
+    W.SetText(link.label, block.key)
+    link:ClearAllPoints()
+    link:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(y + 2))
+    link:SetWidth(link:Fit(width()))
+    return link:GetHeight() + 12
+  end
+
+  -- Draws the blocks, in order, from the top. An empty list leaves the panel empty. Returns the height of the content.
+  -- width: the width of the content, for the wrapped notes and the table columns (needed with opts.content).
+  function panel:Render(blocks, w)
     self.blocks = blocks
+    self.width = w
     for _, pool in pairs(self.pools) do
       for index = 1, #pool do
         pool[index]:Hide()
@@ -480,19 +781,24 @@ function D.Create(parent, hooks)
         y = y + (build(block, y))
       end
     end
-    area:SetContentHeight(y + 4)
-    area:ScrollTo(0)
+    if area then
+      area:SetContentHeight(y + 4)
+      area:ScrollTo(0)
+    end
+    return y + 4
   end
 
-  -- Wrapped notes need the final width: draw again when it changed.
-  local width = 0
-  area:HookScript("OnSizeChanged", function(_, w)
-    if w and math.abs(w - width) > 1 and panel.blocks then
-      width = w
-      local scroll = area:GetVerticalScroll()
-      panel:Render(panel.blocks)
-      area:ScrollTo(scroll)
-    end
-  end)
+  -- Wrapped notes and columns need the final width: draw again when it changed.
+  if area then
+    local seen = 0
+    area:HookScript("OnSizeChanged", function(_, w)
+      if w and math.abs(w - seen) > 1 and panel.blocks then
+        seen = w
+        local scroll = area:GetVerticalScroll()
+        panel:Render(panel.blocks)
+        area:ScrollTo(scroll)
+      end
+    end)
+  end
   return panel
 end

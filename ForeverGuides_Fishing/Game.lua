@@ -720,6 +720,8 @@ function G.SoftTarget()
   return out
 end
 
+local PULSE_RING = "Interface\\AddOns\\ForeverGuides\\Media\\Cursor\\ring-circle-8.png"
+
 -- The frame of the icon: { frame, tex }, nil when the client refuses.
 function G.NewMark(size, strata)
   local create = rawget(_G, "CreateFrame")
@@ -759,11 +761,59 @@ local function paintFromGame(tex)
   return false
 end
 
+-- The pulse of the icon: a ring around it and a looping fade, built once on first use. Every call is
+-- protected, a client that refuses leaves the icon plain.
+local function pulseParts(mark)
+  if mark.pulse == nil then
+    mark.pulse = false
+    pcall(function()
+      local ring = mark.frame:CreateTexture(nil, "BORDER")
+      ring:SetAllPoints(mark.frame)
+      ring:SetTexture(PULSE_RING)
+      ring:SetVertexColor(1, 0.82, 0)
+      local group = mark.frame:CreateAnimationGroup()
+      group:SetLooping("BOUNCE")
+      local fade = group:CreateAnimation("Alpha")
+      fade:SetFromAlpha(1)
+      fade:SetToAlpha(0.35)
+      fade:SetDuration(0.5)
+      fade:SetSmoothing("IN_OUT")
+      mark.ring, mark.pulse = ring, group
+    end)
+  end
+  return mark.pulse or nil
+end
+
+-- Pulse on or off: the ring and the animation start and stop together.
+local function setPulse(mark, on)
+  local group
+  if on then
+    group = pulseParts(mark)
+  else
+    group = mark.pulse or nil
+  end
+  if not group then
+    return
+  end
+  if mark.ring then
+    pcall(mark.ring.SetShown, mark.ring, on)
+  end
+  if on then
+    pcall(group.Play, group)
+  else
+    pcall(group.Stop, group)
+    pcall(mark.frame.SetAlpha, mark.frame, 1)
+  end
+end
+
 -- Hangs the icon on the plate as its child, `offset` pixels below the plate center, and shows it. It takes
--- the scale of the plate and ignores the see-through state of its parent. false when the client refuses
--- the anchor.
-function G.PlaceMark(mark, plate, offset, fallback)
+-- the scale of the plate and ignores the see-through state of its parent. style (optional): { size, pulse }.
+-- false when the client refuses the anchor.
+function G.PlaceMark(mark, plate, offset, fallback, style)
   local frame = mark.frame
+  if style then
+    pcall(frame.SetSize, frame, style.size, style.size)
+  end
   if not pcall(frame.SetParent, frame, plate) then
     return false
   end
@@ -781,12 +831,14 @@ function G.PlaceMark(mark, plate, offset, fallback)
     pcall(mark.tex.SetTexture, mark.tex, fallback)
   end
   pcall(frame.Show, frame)
+  setPulse(mark, style ~= nil and style.pulse == true)
   return true
 end
 
 -- Lets go of the plate: hidden, no anchor, no parent.
 function G.HideMark(mark)
   local frame = mark.frame
+  setPulse(mark, false)
   pcall(frame.Hide, frame)
   pcall(frame.ClearAllPoints, frame)
   pcall(frame.SetParent, frame, nil)
@@ -904,6 +956,52 @@ function G.ItemName(id)
     return name
   end
   query("C_Item.RequestLoadItemDataByID", id)
+  return nil
+end
+
+-- The fishing skill: rank, maximum and the temporary modifier (bait, pole), nil while it is not learned or the
+-- skill list is not there. The line is found by the names the spell and the profession go by.
+function G.SkillDetail()
+  -- The profession list knows the skill line id, so it needs no localized name and sees a collapsed skill header.
+  if Guard.Has("GetProfessions") and Guard.Has("GetProfessionInfo") then
+    local list = { query("GetProfessions") }
+    for position = 1, 9 do
+      local index = list[position]
+      if type(index) == "number" then
+        local name, _, rank, max, _, _, line, modifier = query("GetProfessionInfo", index)
+        if line == G.SKILL_LINE and type(rank) == "number" and type(max) == "number" then
+          professionName = type(name) == "string" and name or professionName
+          return rank, max, type(modifier) == "number" and modifier or 0
+        end
+      end
+    end
+  end
+  if not (Guard.Has("GetNumSkillLines") and Guard.Has("GetSkillLineInfo")) then
+    return nil
+  end
+  local names = nameSet()
+  local lines = query("GetNumSkillLines")
+  for index = 1, math.min(type(lines) == "number" and lines or 0, G.MAX_SKILLS) do
+    local name, header, _, rank, _, modifier, max = query("GetSkillLineInfo", index)
+    if header ~= true and header ~= 1 and names[norm(name)] and type(rank) == "number" and type(max) == "number" then
+      return rank, max, type(modifier) == "number" and modifier or 0
+    end
+  end
+  return nil
+end
+
+-- The vendor sell price of one item in copper, nil until the client has the item. It is the 11th result of
+-- GetItemInfo, past what query() hands on.
+function G.SellPrice(id)
+  for _, path in ipairs({ "C_Item.GetItemInfo", "GetItemInfo" }) do
+    local got = { pcall(Guard.Call, path, id) }
+    if got[1] and got[2] then
+      local price = Guard.Safe(got[13])
+      if type(price) == "number" then
+        return price
+      end
+    end
+  end
   return nil
 end
 

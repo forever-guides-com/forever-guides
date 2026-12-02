@@ -1,9 +1,9 @@
--- Generated data, do not edit. Data as of 2026-11-13.
+-- Generated data, do not edit. Data as of 2026-11-25.
 local _, ns = ...
 ns.Data = ns.Data or {}
 ns.Data.WeaponEnchants = {
   v = 1,
-  build = "1.60.1.70938",
+  build = "1.60.1.71139",
   e = {
     [1] = { de = "Waffe des Felsbeißers", en = "Rockbiter Weapon", s = 8019, d = 3600, i = 136086 },
     [2] = { de = "Waffe des Frostbrands", en = "Frostbrand Weapon", s = 8033, d = 3600, i = 135847 },
@@ -112,5 +112,6 @@ ns.Data.WeaponEnchants = {
     [8716] = { de = "Schriftrolle der Durchdringung: Große Flamme", en = "Scroll of Imbue Greater Flame", s = 1302311, d = 3600, i = 4549170 },
     [8717] = { de = "Schriftrolle der Durchdringung: Großer Frost", en = "Scroll of Imbue Greater Frost", s = 1302312, d = 3600, i = 4549168 },
     [8718] = { de = "Schriftrolle der Durchdringung: Präzision", en = "Scroll of Imbue Precision", s = 1302310, d = 3600, i = 4549172 },
+    [8773] = { de = "Köder des Lagerers", en = "Camper's Lure", s = 1331725, d = 300, i = 134895 },
   },
 }

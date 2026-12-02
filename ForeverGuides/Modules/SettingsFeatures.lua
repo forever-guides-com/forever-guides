@@ -1,4 +1,4 @@
--- Registry of the settings: 9 groups, 49 features (the tabs of the settings page) and the cards of each
+-- Registry of the settings: 9 groups, 50 features (the tabs of the settings page) and the cards of each
 -- feature. Plain data, the rules are in Modules/SettingsFeatureLogic.lua, the texts in
 -- Modules/SettingsFeatureLocale.lua. The ids are stable keys of the code, never shown to the player.
 --
@@ -45,6 +45,7 @@ SF.FEATURES = {
     { "messages.updates", "settings.updates" },
     { "messages.errors", "auto.card.errors" },
   }),
+  feature("alerts", "basics", { { "alerts.main", "alerts.heading" } }),
   feature("automation", "basics", {
     { "automation.control", "auto.set.heading" },
     { "automation.overview", "auto.overview.heading" },
@@ -103,6 +104,7 @@ SF.FEATURES = {
   feature("fishing", "world", {
     { "fishing.enable", "subaddon.fishing.title" },
     { "fishing.status", "settings.card.fishing.status" },
+    { "fishing.hub", "settings.card.fishing.hub" },
     { "fishing.cast", "settings.card.fishing.cast" },
     { "fishing.sound", "settings.card.fishing.sound" },
     { "fishing.journal", "settings.card.fishing.journal" },
@@ -135,7 +137,11 @@ SF.FEATURES = {
   feature("inventory", "trade", { { "inventory.stock", "inv.set.heading" } }),
   feature("loot", "trade", { { "loot.main", "loot.heading" }, { "loot.fast", "fastloot.card" } }),
 
-  feature("chatname", "chat", { { "chatname.main", "chatname.heading" }, { "chaturl.main", "chaturl.heading" } }),
+  feature("chatname", "chat", {
+    { "chatname.main", "chatname.heading" },
+    { "chaturl.main", "chaturl.heading" },
+    { "messageplan.main", "msgplan.set.heading" },
+  }),
   feature("foreverchat", "chat", {
     { "foreverchat.enable", "subaddon.chat.title" },
     { "foreverchat.options" },
@@ -272,6 +278,14 @@ SF.SEE = {
 -- ids of the controls (fgId). The search and the jumps know them from here, a test keeps the list equal to
 -- what the card builds.
 SF.MORE = {
+  ["alerts.main"] = {
+    "alerts-bags-full-throttle",
+    "alerts-bags-full-repeatSec",
+    "alerts-bags-full-threshold",
+    "alerts-fishing-catch-throttle",
+    "alerts-fishing-escaped-throttle",
+    "alerts-fishing-nobite-throttle",
+  },
   ["profiles.main"] = {
     "profile-rename",
     "profile-delete",
@@ -614,9 +628,14 @@ SF.MORE = {
     "keys-rosterNote",
     "keys-rareFoundMove",
     "keys-farmHudBlipTips",
+    "keys-farmHudRareClick",
     "keys-mapRoutePoint",
     "keys-mapMenu",
     "keys-reset-all",
+  },
+  ["fishing.hub"] = {
+    "fishing-valueSource",
+    "fishing-alerts",
   },
   ["fishing.cast"] = {
     "fishing-doubleClickTime",
@@ -632,6 +651,8 @@ SF.MORE = {
     "fishing-hideBobberIcon",
     "fishing-bobberMark",
     "fishing-markOffset",
+    "fishing-bobberPulse",
+    "fishing-markSize",
     "fishing-autoLoot",
   },
 }

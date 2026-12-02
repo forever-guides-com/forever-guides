@@ -23,7 +23,7 @@ ns.AddLocale("enUS", {
   ["proflist.itemName"] = "Item %d",
   ["proflist.ask.title"] = "Shopping list is not empty",
   ["proflist.ask.text"] = "%d positions are already on your shopping list. Add the new ones to it or start over with an empty list?",
-  ["proflist.ask.sendText"] = "The price add-on already has a list named \"%s\". Add the new searches to it or replace it?",
+  ["proflist.ask.sendText"] = 'The price add-on already has a list named "%s". Add the new searches to it or replace it?',
   ["proflist.ask.add"] = "Add to list",
   ["proflist.ask.replace"] = "Empty list and refill",
 })
@@ -359,6 +359,16 @@ function M.ClearTicks(slug)
   S.ClearChecked(slug)
 end
 
+-- Where the list of a profession comes from: "plan" after a takeover of the personal route (with the time),
+-- "standard" otherwise.
+function M.Source(slug)
+  local src = (M.Char().sources or {})[slug]
+  if src and src.kind == "plan" and M.EditCount(slug) > 0 then
+    return "plan", src.at
+  end
+  return "standard"
+end
+
 -- How many route lines of a profession are removed or changed.
 function M.EditCount(slug)
   local n = 0
@@ -371,6 +381,8 @@ end
 -- Takes back every change to the route lines of a profession (removed, amount).
 function M.ResetEdits(slug)
   M.Char().edits[slug] = nil
+  M.Char().sources = M.Char().sources or {}
+  M.Char().sources[slug] = nil
   changed("reset")
 end
 
@@ -407,6 +419,40 @@ function M.AddRoute(slug, steps)
   if count > 0 then
     changed("add")
   end
+  return count, full and "limit" or nil
+end
+
+-- Replaces the own positions of one profession with entries { { entry, qty }, ... } as for AddOwn. The route
+-- lines of the profession are hidden so nothing counts twice, own positions of other professions stay.
+-- Returns the number of positions taken over and "limit" when the list became full.
+function M.ReplaceOwn(slug, entries)
+  local chr, kept = M.Char(), {}
+  local plan = S.Plan(slug)
+  for _, item in ipairs(chr.items) do
+    if item.slug == slug then
+      PL.DropTicks(chr, item.id)
+    else
+      kept[#kept + 1] = item
+    end
+  end
+  chr.items = kept
+  for _, line in ipairs(plan.all or {}) do
+    if not line.own and not line.derived then
+      PL.Edit(chr, slug, line.id).hidden = true
+    end
+  end
+  chr.sources = chr.sources or {}
+  chr.sources[slug] = { kind = "plan", at = ns.U.now() }
+  local count, full = 0, false
+  for _, e in ipairs(entries or {}) do
+    if PL.AddItem(chr, e[1], e[2]) then
+      count = count + 1
+    else
+      full = true
+      break
+    end
+  end
+  changed("add")
   return count, full and "limit" or nil
 end
 

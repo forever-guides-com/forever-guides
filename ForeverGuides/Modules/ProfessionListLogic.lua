@@ -8,6 +8,7 @@
 --     items = { { id, slug, qty, done, order, de, en, icon }, ... },   -- own positions
 --     edits = { [slug] = { [itemId] = { qty, hidden } } },             -- changes to route lines
 --     ticks = { [key] = true },                 -- ticked material rows, see PL.TickKey
+--     sources = { [slug] = { kind = "plan", at = time } },   -- list taken over from the personal route
 --   },
 -- }
 -- ns.db.profRoute.v = 2 (1 = before the list: only opts and checked, both stay as they are).
@@ -179,7 +180,7 @@ end
 -- A clean copy of the saved entry of one character: damaged positions and edits are dropped, the
 -- counter is raised above every order in use.
 function PL.CleanChar(raw)
-  local out = { seq = 0, items = {}, edits = {}, ticks = {} }
+  local out = { seq = 0, items = {}, edits = {}, ticks = {}, sources = {} }
   if type(raw) ~= "table" then
     return out
   end
@@ -201,6 +202,11 @@ function PL.CleanChar(raw)
           out.edits[slug][PL.Id(id)] = edit
         end
       end
+    end
+  end
+  for slug, src in pairs(type(raw.sources) == "table" and raw.sources or {}) do
+    if type(slug) == "string" and type(src) == "table" and src.kind == "plan" then
+      out.sources[slug] = { kind = "plan", at = math.floor(tonumber(src.at) or 0) }
     end
   end
   local n = 0
@@ -462,6 +468,13 @@ function PL.Resolve(lines, opts)
     visit(line, line.own and "own" or "route", 0, {})
   end
   return out
+end
+
+-- Whether an item counts as crafted by the character: the recipe belongs to the profession of the list
+-- (its route teaches it), or the character has the profession of the recipe and knows it, or the
+-- player chose to craft it. Anything else stays a buy line.
+function PL.CanCraft(f)
+  return f.chosen == true or f.sameRoute == true or (f.hasProfession == true and f.knows == true)
 end
 
 -- Done: ticked (route line) or flagged (own position), or covered by the stock while the stock is

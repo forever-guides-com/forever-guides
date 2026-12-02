@@ -32,6 +32,15 @@ function M.Offset(value)
   return clean
 end
 
+-- Size and pulse of the icon for the options: the plain size unless the pulse is on.
+function M.Style(options)
+  if not fish.Options.PulseOn(options) then
+    return { size = M.SIZE, pulse = false }
+  end
+  local size = fish.Options.CleanValue("markSize", options.markSize)
+  return { size = size or fish.Options.SLIDERS.markSize.default, pulse = true }
+end
+
 -- True when the icon may be shown for the soft target. facts: exists and object (true or false, nil when
 -- the client hides them), plate (the plate frame or nil) and secret (false only when the plate says its
 -- anchoring may be read). A plate the client hides, no plate and a creature all mean no icon.

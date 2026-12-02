@@ -51,10 +51,15 @@ ns.AddLocale("enUS", {
   ["profshop.grip"] = "Drag to resize",
   ["profshop.scaleTip"] = "Drag to move, {key:windowScale} zooms.",
   ["profshop.summary"] = "%s %d-%d, surcharge %d %%",
+  ["profshop.src.plan"] = "own route",
+  ["profshop.src.standard"] = "standard route",
+  ["profshop.hint.plan"] = "Personal route available: take it on the route page.",
   ["profshop.stock"] = "Subtract stock",
   ["profshop.allChars"] = "All characters",
   ["profshop.surcharge"] = "Surcharge",
   ["profshop.surchargeTip"] = "Extra amount for crafts that need more tries.",
+  ["profshop.rod"] = "Take Runed Arcanite Rod",
+  ["profshop.rodTip"] = "One skill point, costly. The tool is needed from 300.",
   ["profshop.send"] = "Send to shopping list",
   ["profshop.sendTip"] = "Creates a shopping list without vendor items.",
   ["profshop.copy"] = "Copy as text",
@@ -102,7 +107,7 @@ ns.AddLocale("enUS", {
   ["shoplist.col.progressShort"] = "Stock",
   ["shoplist.col.progressTip"] = "Owned / needed. Green: covered, orange: partly, gray: none.",
   ["shoplist.view.combined"] = "Combined",
-  ["shoplist.view.combinedTip"] = "The same item from every reason in one row. Items you craft yourself are shown under \"By reason\", their materials are in the rows.",
+  ["shoplist.view.combinedTip"] = 'The same item from every reason in one row. Items you craft yourself are shown under "By reason", their materials are in the rows.',
   ["shoplist.view.reason"] = "By reason",
   ["shoplist.view.reasonTip"] = "One block per reason, the stock goes to the first reason in the list first.",
   ["shoplist.search"] = "Search list",
@@ -122,12 +127,12 @@ ns.AddLocale("enUS", {
   ["shoplist.craft.off"] = "Buying it at the auction house. Click to craft it yourself, its materials join the list.",
   ["shoplist.rowCrafted"] = "Crafted by you, its materials are on the list.",
   ["shoplist.rowComplete"] = "The stock covers it, nothing to buy.",
-  ["shoplist.rowMerged"] = "The amount is a sum. Change it in the \"By reason\" view.",
+  ["shoplist.rowMerged"] = 'The amount is a sum. Change it in the "By reason" view.',
   ["shoplist.rowDerived"] = "Derived from the recipe, change the quantity of the item that needs it.",
   ["shoplist.total"] = "Total",
   ["shoplist.totalUnpriced"] = "Total (%d without price)",
   ["shoplist.totalTitle"] = "Total cost of the list",
-  ["shoplist.totalTip"] = "Everything still to buy: the lowest price of each item times the amount to buy. The stock is subtracted when \"Subtract stock\" is switched on, the surcharge is included. Ticked rows are not counted.",
+  ["shoplist.totalTip"] = 'Everything still to buy: the lowest price of each item times the amount to buy. The stock is subtracted when "Subtract stock" is switched on, the surcharge is included. Ticked rows are not counted.',
   ["shoplist.totalUnpricedTip"] = "%d items have no price yet and are not in the sum. Scan the prices in the auction house, tab Settings.",
 })
 ns.AddLocale("deDE", {
@@ -137,10 +142,15 @@ ns.AddLocale("deDE", {
   ["profshop.grip"] = "Ziehen, um die Größe zu ändern",
   ["profshop.scaleTip"] = "Ziehen verschiebt, {key:windowScale} zoomt.",
   ["profshop.summary"] = "%s %d-%d, Aufschlag %d %%",
+  ["profshop.src.plan"] = "Eigene Route",
+  ["profshop.src.standard"] = "Standardroute",
+  ["profshop.hint.plan"] = "Persönliche Route: auf der Berufsroute übernehmen.",
   ["profshop.stock"] = "Bestand abziehen",
   ["profshop.allChars"] = "Alle Charaktere",
   ["profshop.surcharge"] = "Aufschlag",
   ["profshop.surchargeTip"] = "Aufschlag für Herstellungen, die mehr Versuche brauchen.",
+  ["profshop.rod"] = "Runenverzierte Arkanitrute mitnehmen",
+  ["profshop.rodTip"] = "Nur 1 Skillpunkt, teuer. Werkzeug erst ab 300 nötig.",
   ["profshop.send"] = "An Einkaufsliste senden",
   ["profshop.sendTip"] = "Erzeugt eine Einkaufsliste ohne Händlerware.",
   ["profshop.copy"] = "Als Text kopieren",
@@ -1057,6 +1067,19 @@ end
 
 -- Window ---------------------------------------------------------------------------------------
 
+-- Summary line: range and surcharge, the source of the list and, for the standard route, a hint when a
+-- personal route exists.
+local function summaryText(plan)
+  local own = ns.ProfessionList.Source(plan.slug) == "plan"
+  local text = string.format(L["profshop.summary"], plan.name, plan.from, plan.to, S.Option("surcharge"))
+  text = text .. ", " .. L[own and "profshop.src.plan" or "profshop.src.standard"]
+  local PP = ns.ProfessionPlan
+  if not own and PP and ns.RecipeAccess and PP.Available(plan.slug) then
+    text = text .. "\n" .. L["profshop.hint.plan"]
+  end
+  return text
+end
+
 local function refresh(f)
   local whole = S.View()
   local plan = whole.plan
@@ -1073,6 +1096,10 @@ local function refresh(f)
   f.empty:SetShown(false)
   local offered = f.banner:Update(not plan.data and plan.status == ns.ProfessionRouteData.STATUS.missing)
   f.restore:SetShown(ns.ProfessionList.EditCount(plan.slug) > 0)
+  local hasRod = plan.data ~= nil and type(plan.data.opts) == "table" and plan.data.opts.arcaniteRod == true
+  f.cbRod:SetShown(hasRod)
+  f.cbRod.Refresh()
+  f.link:SetPoint("TOPLEFT", hasRod and f.cbRod or f.cbStock, "BOTTOMLEFT", 0, -8)
   local craftable = false
   for _, line in ipairs(plan.all or {}) do
     craftable = craftable or line.craftable == true
@@ -1094,7 +1121,7 @@ local function refresh(f)
     return
   end
   if plan.data then
-    f.summary:SetText(string.format(L["profshop.summary"], plan.name, plan.from, plan.to, S.Option("surcharge")))
+    f.summary:SetText(summaryText(plan))
   else
     f.summary:SetText(offered and "" or ns.ProfessionRouteData.Hint(plan.status))
   end
@@ -1310,6 +1337,20 @@ local function create()
       S.SetOption("surcharge", v and R.DEFAULT_SURCHARGE or 0)
     end,
   })
+  -- Only for routes that offer the optional rod step (the standard enchanting route).
+  f.cbRod = W.Checkbox(content, {
+    key = "profshop.rod",
+    tooltip = "profshop.rod",
+    tooltipText = "profshop.rodTip",
+    get = function()
+      return S.Option("arcaniteRod")
+    end,
+    set = function(v)
+      S.SetOption("arcaniteRod", v)
+    end,
+  })
+  f.cbRod:SetPoint("TOPLEFT", f.cbStock, "BOTTOMLEFT", 0, -4)
+  f.cbRod:Hide()
   f.cbStock:SetPoint("TOPLEFT", f.summary, "BOTTOMLEFT", 0, -8)
   f.cbAll:SetPoint("LEFT", f.cbStock, "RIGHT", 8, 0)
   f.cbSurcharge:SetPoint("LEFT", f.cbAll, "RIGHT", 8, 0)
@@ -1492,6 +1533,7 @@ local function create()
     share({ f.send, f.copy, f.clear }, f.link:GetWidth() + 6)
     share({ f.removeDone, f.clearAll, f.smallList, f.restore })
     share({ f.views.combined, f.views.reason, f.craftAll, f.auctionAll })
+    f.cbRod:SetWidth(w)
     f.cbAuto:SetWidth(math.floor(w / 2))
     f.search:SetWidth(w - math.floor(w / 2) - 8)
     local sw = math.floor((w - 16) / 3)

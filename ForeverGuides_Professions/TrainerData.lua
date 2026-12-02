@@ -1414,7 +1414,7 @@ ForeverGuides.ProfessionTrainers = {
         zone = { en = "The Hinterlands", de = "Hinterland" },
         x = 80.3,
         y = 81.5,
-        ranks = { "apprentice", "journeyman", "artisan" },
+        ranks = { "apprentice", "journeyman" },
         cf = 1,
       },
       {

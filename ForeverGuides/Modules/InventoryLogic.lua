@@ -30,6 +30,7 @@ ns.AddLocale("enUS", {
   ["inv.part.equip"] = "Equipped",
   ["inv.part.mail"] = "Mail",
   ["inv.total"] = "Total: %d",
+  ["inv.totalLabel"] = "Total",
   ["inv.more"] = "and %d more",
 })
 ns.AddLocale("deDE", {
@@ -41,6 +42,7 @@ ns.AddLocale("deDE", {
   ["inv.part.equip"] = "Ausrüstung",
   ["inv.part.mail"] = "Post",
   ["inv.total"] = "Gesamt: %d",
+  ["inv.totalLabel"] = "Gesamt",
   ["inv.more"] = "und %d weitere",
 })
 
@@ -431,11 +433,12 @@ function Logic.ClassHex(class, dim)
   return hex(r, g, b)
 end
 
--- "<name>: <sum> (Bags 5, Bank 20, ...)" with the non-empty parts only.
-function Logic.RowText(row, colors)
+-- The two columns of an owner row: the name (class colored on request) and "<sum> (Bags 5, Bank 20, ...)"
+-- with the non-empty parts only.
+function Logic.RowParts(row, colors)
   local L = ns.L
   if row.account or row.shared then
-    return string.format("%s: %d", row.name, row.sum)
+    return row.name, string.format("%d", row.sum)
   end
   local parts = {}
   for _, area in ipairs(Logic.AREAS) do
@@ -448,21 +451,34 @@ function Logic.RowText(row, colors)
   if color then
     name = "|cff" .. color .. name .. "|r"
   end
-  return string.format("%s: %d (%s)", name, row.sum, table.concat(parts, ", "))
+  return name, string.format("%d (%s)", row.sum, table.concat(parts, ", "))
 end
 
--- The tooltip lines of a model: { text, kind = "header"|"row"|"more"|"total", old }.
+-- "<name>: <sum> (Bags 5, Bank 20, ...)" in one piece.
+function Logic.RowText(row, colors)
+  local name, right = Logic.RowParts(row, colors)
+  return name .. ": " .. right
+end
+
+-- The tooltip lines of a model: { text, kind = "header"|"row"|"more"|"total", old, left, right }. Rows and
+-- the total also carry their two columns (left, right), text is both in one line.
 function Logic.Lines(model, colors)
   local L = ns.L
   local lines = { { text = L["inv.title"], kind = "header" } }
   for _, row in ipairs(model.rows) do
-    lines[#lines + 1] = { text = Logic.RowText(row, colors), kind = "row", old = row.old }
+    local left, right = Logic.RowParts(row, colors)
+    lines[#lines + 1] = { text = left .. ": " .. right, kind = "row", old = row.old, left = left, right = right }
   end
   if model.more > 0 then
     lines[#lines + 1] = { text = L["inv.more"]:format(model.more), kind = "more" }
   end
   if model.multi then
-    lines[#lines + 1] = { text = L["inv.total"]:format(model.total), kind = "total" }
+    lines[#lines + 1] = {
+      text = L["inv.total"]:format(model.total),
+      kind = "total",
+      left = L["inv.totalLabel"],
+      right = string.format("%d", model.total),
+    }
   end
   return lines
 end

@@ -171,14 +171,50 @@ function T.Lines(itemId)
   return lines
 end
 
-local GREY = { total = 0.8, more = 0.7 }
+ns.AddLocale("enUS", {
+  ["tip.brand"] = "Forever Guides",
+  ["tip.block"] = "%s · %s",
+  ["tip.crafters"] = "Crafters",
+})
+ns.AddLocale("deDE", {
+  ["tip.brand"] = "Forever Guides",
+  ["tip.block"] = "%s · %s",
+  ["tip.crafters"] = "Hersteller",
+})
 
-local function lineColor(line)
-  if line.kind == "header" then
-    return ns.Theme.rgb("accent")
+local GOLD = { 1, 0.82, 0 }
+local INDENT = "  "
+local LABEL = 1 -- left column of a detail row
+local NOTE = 0.55 -- notes and the "and n more" row
+
+-- A blank line and the branded gold header of a block.
+local function header(tooltip, title)
+  tooltip:AddLine(" ")
+  tooltip:AddLine(string.format(ns.L["tip.block"], ns.L["tip.brand"], title), GOLD[1], GOLD[2], GOLD[3])
+end
+
+-- An indented grey note, wrapped when it is long.
+local function note(tooltip, text, v)
+  v = v or NOTE
+  tooltip:AddLine(INDENT .. text, v, v, v, true)
+end
+
+-- An indented row: two columns (label left, value white right) when the line has them and the tooltip
+-- can show them, the whole text in one line otherwise.
+local function row(tooltip, line, r, g, b)
+  if line.right and type(tooltip.AddDoubleLine) == "function" then
+    tooltip:AddDoubleLine(INDENT .. line.left, line.right, r, g, b, 1, 1, 1)
+  else
+    tooltip:AddLine(INDENT .. line.text, r, g, b, false)
   end
-  local v = line.old and 0.6 or GREY[line.kind] or 1
-  return v, v, v
+end
+
+-- The detail lines of a block whose first line is its header text.
+local function titled(tooltip, texts)
+  header(tooltip, (texts[1]:gsub(":$", "")))
+  for i = 2, #texts do
+    note(tooltip, texts[i], 0.8)
+  end
 end
 
 local function plain(v, kind)
@@ -266,14 +302,6 @@ end
 
 local MUTED_PRICE = { hint = true, old = true, neutralOnly = true, legacyOnly = true }
 
-local function priceColor(line)
-  if line.key == "header" or line.key == "otherHeader" or line.total then
-    return ns.Theme.rgb("accent")
-  end
-  local v = MUTED_PRICE[line.key] and 0.7 or 1
-  return v, v, v
-end
-
 -- Adds a blank line and each block to the tooltip: the owners first, the price below. data is the
 -- post call data of the build (for the stack count). Returns true when it added something.
 function T.Append(tooltip, itemId, data)
@@ -286,71 +314,67 @@ function T.Append(tooltip, itemId, data)
   local added = ns.TooltipTweaks and ns.TooltipTweaks.AddItemLines(tooltip, itemId, stack) or false
   local lines = T.Lines(itemId)
   if lines then
-    tooltip:AddLine(" ")
     for _, line in ipairs(lines) do
-      local r, g, b = lineColor(line)
-      tooltip:AddLine(line.text, r, g, b, false)
+      if line.kind == "header" then
+        header(tooltip, line.text)
+      elseif line.kind == "more" then
+        note(tooltip, line.text)
+      elseif line.kind == "total" then
+        row(tooltip, line, GOLD[1], GOLD[2], GOLD[3])
+      else
+        local v = line.old and 0.6 or 1
+        row(tooltip, line, v, v, v)
+      end
     end
     added = true
   end
   -- Guild members that can make the item: only while receiving, only from stored data.
   local crafters = ns.CraftersTooltip and ns.CraftersTooltip.Lines(itemId)
   if crafters then
-    tooltip:AddLine(" ")
+    header(tooltip, ns.L["tip.crafters"])
     for _, text in ipairs(crafters) do
-      tooltip:AddLine(text, 0.8, 0.8, 0.8, false)
+      note(tooltip, text, 0.8)
     end
     added = true
   end
   -- The item is on the wishlist of this character.
   local wish = ns.Wishlist and ns.Wishlist.TooltipLine(itemId)
   if wish then
-    tooltip:AddLine(" ")
-    tooltip:AddLine(wish, ns.Theme.rgb("accent"))
+    header(tooltip, wish)
     added = true
   end
   -- Where the item drops (instance data), only from stored data.
   local source = ns.ItemSource and ns.ItemSource.Enabled() and ns.ItemSource.Lines(itemId)
   if source then
-    tooltip:AddLine(" ")
-    for i, text in ipairs(source) do
-      if i == 1 then
-        tooltip:AddLine(text, ns.Theme.rgb("accent"))
-      else
-        tooltip:AddLine(text, 0.8, 0.8, 0.8, false)
-      end
-    end
+    titled(tooltip, source)
     added = true
   end
   -- Which vendors sell the item (vendor data), only from stored data.
   local vendors = ns.VendorSource and ns.VendorSource.Enabled() and ns.VendorSource.Lines(itemId)
   if vendors then
-    tooltip:AddLine(" ")
-    for i, text in ipairs(vendors) do
-      if i == 1 then
-        tooltip:AddLine(text, ns.Theme.rgb("accent"))
+    header(tooltip, (vendors[1]:gsub(":$", "")))
+    for i = 2, #vendors do
+      local line = vendors[i]
+      if type(line) == "table" then
+        row(tooltip, line, LABEL, LABEL, LABEL)
       else
-        tooltip:AddLine(text, 0.8, 0.8, 0.8, false)
+        note(tooltip, line)
       end
     end
     added = true
   end
   local prices = T.PriceLines(itemId, stack)
   if prices then
-    tooltip:AddLine(" ")
     for _, line in ipairs(prices) do
-      local r, g, b = priceColor(line)
-      if line.total then
-        tooltip:AddLine(" ") -- the stack value stands apart from the unit prices above
-      end
-      if line.right and type(tooltip.AddDoubleLine) == "function" then
-        -- Other auction houses: house left, price and age right, so the prices line up.
-        tooltip:AddDoubleLine(line.left, line.right, 0.8, 0.8, 0.8, 1, 1, 1)
+      local key = line.key
+      if key == "header" or key == "otherHeader" then
+        header(tooltip, line.text)
+      elseif MUTED_PRICE[key] then
+        note(tooltip, line.text)
+      elseif line.total then
+        row(tooltip, line, GOLD[1], GOLD[2], GOLD[3])
       else
-        tooltip:AddLine(line.text, r, g, b, false)
-      end
-      if line.key == "stack" then
-        tooltip:AddLine(" ") -- room before the lines other blocks add below
+        row(tooltip, line, LABEL, LABEL, LABEL)
       end
     end
     added = true

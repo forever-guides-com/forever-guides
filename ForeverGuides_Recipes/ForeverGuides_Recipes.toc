@@ -5,7 +5,7 @@
 ## Notes-deDE: Rezeptdatenbank aller Berufe. Wird von selbst geladen, sobald du die Berufe-Seite öffnest.
 ## Author: Wosande
 ## IconTexture: Interface\AddOns\ForeverGuides\Media\Logo.png
-## Version: 1.1.1
+## Version: 1.2.0
 ## Dependencies: ForeverGuides
 ## LoadOnDemand: 1
 ## X-Website: https://forever-guides.com
@@ -26,3 +26,4 @@ Recipes_leatherworking.lua
 Recipes_mining.lua
 Recipes_skinning.lua
 Recipes_tailoring.lua
+RecipeExtras.lua

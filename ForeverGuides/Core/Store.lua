@@ -130,12 +130,12 @@ Store.defaults = {
     -- A spot with several possible items (spawn pools) carries a marker (colored arcs and the count, see
     -- Modules/SpotMarker.lua) unless spotMarker is off. minimapStyle sets the look of the pins on the minimap and
     -- the farm HUD: "subtle" (a faint ring in the item color) or "icon" (the item symbol).
-    -- The four categories (herbs, mining, treasure, schools) start off so a new map stays clean; the setup row
-    -- "gathering", the settings and the map filter all switch these same keys.
+    -- The four categories (herbs, mining, treasure, schools) and the world map master (worldmap) start off so a
+    -- new map stays clean; the setup row "gathering", the settings and the map filter all switch these same keys.
     gather = {
       forever = true,
       foreverObjects = true,
-      worldmap = true,
+      worldmap = false,
       minimap = true,
       minimapEdge = "clamp",
       minimapStyle = "subtle",
@@ -659,6 +659,9 @@ Store.defaults = {
     chatBadgeOtherAddons = false,
     -- Clickable web addresses in chat (Modules/ChatUrl.lua): display only, on by default.
     chatUrl = true,
+    -- Sounds and alerts (Modules/Alerts.lua): master switch, sound channel ("Master" or "SFX", the add-on never
+    -- changes a CVar) and per alert type only the fields that differ from the type default (Modules/AlertsLogic.lua).
+    alerts = { master = true, channel = "Master", types = {} },
     -- Chat name (Modules/ChatName.lua): the own name in front of the own chat messages, everything off by default.
     -- This is the profile of the account; a character that deviates keeps a full copy in ForeverGuidesCharDB.chatName
     -- (absent = follows the account). Shape and repair: Modules/ChatNameProfile.lua, which must list the same
@@ -723,6 +726,8 @@ Store.defaults = {
     -- Instance reset (Modules/InstanceReset.lua): one group chat line with the names after the player reset
     -- instances. Only in groups, off by default (opt-in: the line is written in the player's name).
     instanceResetAnnounce = false,
+    -- Message planner (Modules/MessagePlan.lua): false switches the timer and the reminders off, the messages stay.
+    messagePlanner = true,
     -- Filter panel and side tab at the group finder (Modules/LfgBrowseFilter.lua, BlizzardLinks.lua).
     lfgPanel = true,
     -- The panel appears by itself when the group finder opens, on any of its tabs (Modules/LfgFilterPanel.lua).
@@ -815,12 +820,16 @@ Store.defaults = {
   -- activities set), width 0 = automatic panel width. seek = roles the player searches as (set, true = chosen,
   -- kept in step with the game's role choice; all false is a valid choice), matchRoles = show only groups with a free slot for them, languages =
   -- set of extra search languages (client codes; the own language is always searched and not stored). An older
-  -- roles table (the removed role filter) is dropped on read.
+  -- roles table (the removed role filter) is dropped on read. show is the mode: "players" (looking for
+  -- players), "groups" (looking for a group) or "all"; want = roles wanted in a player (set, true = chosen),
+  -- classes = classes switched off (false); panelOpen ("open" | "closed", absent until the player toggled the
+  -- side strip by hand) is account-wide.
   lfgFilter = {
     v = 1,
     open = false,
     seek = { tank = false, healer = false, damage = false },
     matchRoles = false,
+    want = { tank = false, healer = false, damage = false },
     languages = {},
     classes = {},
     sizes = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true },
@@ -949,6 +958,10 @@ Store.charDefaults = {
   -- Free areas (Modules/AreaWindow.lua): [id] = { x, y, scale, shown, locked }, the account's areas live in
   -- settings.areas. A layoutId an older version stored here is not read any more and not deleted.
   areas = {},
+  -- Message planner (Modules/MessagePlan.lua): planned chat messages of this character and the reminder position.
+  messagePlan = { v = 1, messages = {} },
+  -- The client's own profession links for the chat (Modules/ProfessionLink.lua): [profession slug] = link text.
+  professionLinks = {},
   -- cursorRing = { layoutId, enabled } (Modules/CharScopeLogic.lua) is absent until the player overrides the ring
   -- for this character only; a missing field means "like the account".
   -- flightKnown (flight points learned at flight masters, Modules/FlightKnown.lua) is absent until the first

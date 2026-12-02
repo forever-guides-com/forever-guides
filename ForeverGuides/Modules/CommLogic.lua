@@ -41,6 +41,7 @@ CL.FUNCTIONS = {
   TC = "teamChat",
   FM = "friendMap",
   VC = "versionCheck",
+  FC = "fishContest",
 }
 local CODES = {}
 for code, name in pairs(CL.FUNCTIONS) do

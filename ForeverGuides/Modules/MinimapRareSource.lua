@@ -3,7 +3,7 @@
 -- zone like the gathering spots. The source wants the layer only while the setting rareMinimapPins is on.
 -- A rare pin is the main point of a rare (first pair of its points). It draws its own symbol (RareCard.SetIcon,
 -- red with a "!" while the rare is not seen yet) and carries a small mouse-enabled button that opens the rare
--- card as a preview on hover and pins it on a left click. While a card of a minimap pin is open, the other points
+-- card on a left click (a second click closes it; hover only highlights). While a card of a minimap pin is open, the other points
 -- of that rare come as smaller, dimmer pins without a button, appended after the main pins so the slots of the
 -- main pins (and with them the owner of the card) do not move. The layer frame itself stays without mouse; only
 -- the area of these buttons (the size of the symbol, at least HIT px) takes the mouse, the rest of the minimap
@@ -52,6 +52,26 @@ local function otherPoints(mapId, frame)
   return cached.index
 end
 
+-- On the farm HUD the buttons take the mouse only while the click key is held (FarmHud.lua), so the HUD
+-- stays click-through otherwise.
+local hudUp, hudClick = false, false
+local buttons = {}
+
+local function takesMouse()
+  return not hudUp or hudClick
+end
+
+function MR.SetHudClicks(up, down)
+  up, down = up == true, down == true
+  if up == hudUp and down == hudClick then
+    return
+  end
+  hudUp, hudClick = up, down
+  for _, hit in ipairs(buttons) do
+    hit:EnableMouse(takesMouse())
+  end
+end
+
 -- The texture and the button of one pin slot, made once on the layer frame. nil in combat.
 local function build(pin, host)
   if ns.InCombat() then
@@ -59,10 +79,10 @@ local function build(pin, host)
   end
   local hit = CreateFrame("Button", nil, host)
   hit:RegisterForClicks("LeftButtonUp")
+  hit:EnableMouse(takesMouse())
+  buttons[#buttons + 1] = hit
   hit.rareSource = "mini"
-  hit:SetScript("OnEnter", function(self)
-    ns.RareCard.Show(self, self.rare, self.id)
-  end)
+  hit:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   hit:SetScript("OnClick", function(self)
     ns.RareCard.Pin(self, self.rare, self.id)
   end)

@@ -136,6 +136,23 @@ add("versionCheck", { "Version check", "Versionsabgleich" }, {
   "andere erfahren, dass es eine neuere Version gibt, und sehen einen Hinweis in der Fußzeile. Eine Version zählt erst, wenn zwei verschiedene Spieler sie melden, aus deiner eigenen Gruppe reicht einer.",
   "Sie speichern die neueste gemeldete Version auf ihrem Rechner, bis sie diese selbst installiert haben.",
 })
+add("fishContest", { "Fishing contest", "Angelwettbewerb" }, {
+  "Your catch counts to addon users in your group during a fishing contest.",
+  "Deine Fangzahlen an Addon-Nutzer in deiner Gruppe, solange ein Angelwettbewerb läuft.",
+}, {
+  "Sent: caught item numbers and the contest state.",
+  "Gesendet wird: Anzahl gefangener Gegenstände und der Stand des Wettbewerbs.",
+}, {
+  "the number of each item you caught during the contest and the contest state. No prices, no names beyond the sender.",
+  "addon users in your group, as far as you switch them on. At most one report every 10 seconds.",
+  "the others see your place in the table of the contest and compute the values with their own prices.",
+  "They keep the table until they reset the contest, the last 30 contests stay in their history.",
+}, {
+  "die Anzahl jedes Gegenstands, den du im Wettbewerb gefangen hast, und der Stand des Wettbewerbs. Keine Preise, keine Namen außer dem Absender.",
+  "Addon-Nutzer in deiner Gruppe, soweit du sie einschaltest. Höchstens eine Meldung alle 10 Sekunden.",
+  "die anderen sehen deinen Platz in der Tabelle des Wettbewerbs und rechnen die Werte mit ihren eigenen Preisen.",
+  "Sie behalten die Tabelle, bis sie den Wettbewerb zurücksetzen. Die letzten 30 Wettbewerbe bleiben in ihrem Verlauf.",
+})
 add("crestMark", { "Guild and communities", "Gilde und Communitys" }, {
   "Shows the logo of your guild and communities next to your name.",
   "Zeigt anderen das Logo deiner Gilde und Communitys neben deinem Namen.",

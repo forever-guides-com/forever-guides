@@ -1,11 +1,11 @@
--- Generated data, do not edit. Data as of 2026-11-13.
+-- Generated data, do not edit. Data as of 2026-11-24.
 -- Talent trees of the nine classes: position, ranks, prerequisites, C_Traits ids and texts per language.
 -- nv1 = true marks a node that the old digit code (v1) does not know, see Modules/TalentLogic.lua.
 -- v1 = the frozen digit order of old talent codes per tree: one entry per digit with node, spell id and name.
 local _, ns = ...
 ns.Data = ns.Data or {}
 ns.Data.TalentTrees = {
-  dataVersion = "baa11ya7",
+  dataVersion = "2baeku3f",
   pointsPerRow = 5,
   maxPoints = 51,
   firstLevel = 10,
@@ -1961,7 +1961,7 @@ ns.Data.TalentTrees = {
         },
         talents = {
           { id = 15, r = 0, c = 1, mr = 5, rp = 0, sid = 16814, node = 104923, entry = 129583, i = "spell_nature_abolishmagic", st = "changed",
-            n = { de = "Verbesserter Zorn", en = "Improved Wrath" },
+            n = { de = "Verbesserter Zorn", en = "Starlight Wrath" },
             d = { de = { "Verringert die Zauberzeit Eures Zaubers 'Zorn' um 0.1 Sek. und seine Manakosten um 10%.","Verringert die Zauberzeit Eures Zaubers 'Zorn' um 0.2 Sek. und seine Manakosten um 20%.","Verringert die Zauberzeit Eures Zaubers 'Zorn' um 0.3 Sek. und seine Manakosten um 30%.","Verringert die Zauberzeit Eures Zaubers 'Zorn' um 0.4 Sek. und seine Manakosten um 40%.","Verringert die Zauberzeit Eures Zaubers 'Zorn' um 0.5 Sek. und seine Manakosten um 50%." }, en = { "Reduces the cast time of your Wrath spell by 0.1 sec and its Mana cost by 10%.","Reduces the cast time of your Wrath spell by 0.2 sec and its Mana cost by 20%.","Reduces the cast time of your Wrath spell by 0.3 sec and its Mana cost by 30%.","Reduces the cast time of your Wrath spell by 0.4 sec and its Mana cost by 40%.","Reduces the cast time of your Wrath spell by 0.5 sec and its Mana cost by 50%." } } },
           { id = 16, r = 0, c = 2, mr = 5, rp = 0, sid = 1223081, node = 104924, entry = 129584, i = "spell_arcane_arcane03", st = "new",
             n = { de = "Genesis", en = "Genesis" },
@@ -1970,7 +1970,7 @@ ns.Data.TalentTrees = {
             n = { de = "Mondschein", en = "Moonglow" },
             d = { de = { "Verringert die Manakosten Eurer Schadenszauber um 8%.","Verringert die Manakosten Eurer Schadenszauber um 17%.","Verringert die Manakosten Eurer Schadenszauber um 25%." }, en = { "Reduces the Mana cost of your damaging spells by 8%.","Reduces the Mana cost of your damaging spells by 17%.","Reduces the Mana cost of your damaging spells by 25%." } } },
           { id = 23, r = 1, c = 1, mr = 2, rp = 5, sid = 16821, node = 104931, entry = 129591, i = "spell_nature_starfall", st = "changed",
-            n = { de = "Verbessertes Mondfeuer", en = "Improved Moonfire" },
+            n = { de = "Verbessertes Mondfeuer", en = "Moon and Stars" },
             d = { de = { "Erhöht den Schaden sowie die Chance für einen kritischen Treffer Eures Zaubers 'Mondfeuer' Zaubers um 5%.","Erhöht den Schaden sowie die Chance für einen kritischen Treffer Eures Zaubers 'Mondfeuer' Zaubers um 10%." }, en = { "Increases the damage and critical strike chance of your Moonfire spell by 5%.","Increases the damage and critical strike chance of your Moonfire spell by 10%." } } },
           { id = 19, r = 1, c = 2, mr = 2, rp = 5, sid = 1223082, node = 104927, entry = 129587, i = "inv_staff_01", st = "new",
             n = { de = "Erhabenheit der Natur", en = "Nature's Majesty" },
@@ -1992,9 +1992,9 @@ ns.Data.TalentTrees = {
             n = { de = "Rache", en = "Vengeance" },
             rq = { {id=23,q=2} },
             d = { de = { "Erhöht den kritischen Schadensbonus Eurer Arkan- und Naturzauber um 20%.","Erhöht den kritischen Schadensbonus Eurer Arkan- und Naturzauber um 40%.","Erhöht den kritischen Schadensbonus Eurer Arkan- und Naturzauber um 60%.","Erhöht den kritischen Schadensbonus Eurer Arkan- und Naturzauber um 80%.","Erhöht den kritischen Schadensbonus Eurer Arkan- und Naturzauber um 100%." }, en = { "Increases the critical strike damage bonus of your Arcane and Nature spells by 20%.","Increases the critical strike damage bonus of your Arcane and Nature spells by 40%.","Increases the critical strike damage bonus of your Arcane and Nature spells by 60%.","Increases the critical strike damage bonus of your Arcane and Nature spells by 80%.","Increases the critical strike damage bonus of your Arcane and Nature spells by 100%." } } },
-          { id = 25, r = 3, c = 2, mr = 5, rp = 15, sid = 16850, node = 104933, entry = 129593, i = "spell_arcane_starfire", st = "unchanged",
+          { id = 25, r = 3, c = 2, mr = 2, rp = 15, sid = 16850, node = 104933, entry = 129593, i = "spell_arcane_starfire", st = "changed",
             n = { de = "Verbessertes Sternenfeuer", en = "Improved Starfire" },
-            d = { de = { "Verringert die Zauberzeit Eures Zaubers 'Sternenfeuer' um 0.1 Sek. und 'Sternenfeuer' hat eine Chance von 3%, sein Ziel 3 Sek. lang zu betäuben.","Verringert die Zauberzeit Eures Zaubers 'Sternenfeuer' um 0.2 Sek. und 'Sternenfeuer' hat eine Chance von 6%, sein Ziel 3 Sek. lang zu betäuben.","Verringert die Zauberzeit Eures Zaubers 'Sternenfeuer' um 0.3 Sek. und 'Sternenfeuer' hat eine Chance von 9%, sein Ziel 3 Sek. lang zu betäuben.","Verringert die Zauberzeit Eures Zaubers 'Sternenfeuer' um 0.4 Sek. und 'Sternenfeuer' hat eine Chance von 12%, sein Ziel 3 Sek. lang zu betäuben.","Verringert die Zauberzeit Eures Zaubers 'Sternenfeuer' um 0.5 Sek. und 'Sternenfeuer' hat eine Chance von 15%, sein Ziel 3 Sek. lang zu betäuben." }, en = { "Reduces the cast time of Starfire by 0.1 sec and Starfire has a 3% chance to stun its target for 3 sec.","Reduces the cast time of Starfire by 0.2 sec and Starfire has a 6% chance to stun its target for 3 sec.","Reduces the cast time of Starfire by 0.3 sec and Starfire has a 9% chance to stun its target for 3 sec.","Reduces the cast time of Starfire by 0.4 sec and Starfire has a 12% chance to stun its target for 3 sec.","Reduces the cast time of Starfire by 0.5 sec and Starfire has a 15% chance to stun its target for 3 sec." } } },
+            d = { de = { "Verbessertes Sternenfeuer","Verbessertes Sternenfeuer" }, en = { "Improved Starfire","Improved Starfire" } } },
           { id = 51, r = 4, c = 0, mr = 2, rp = 20, sid = 17245, node = 110844, entry = 137836, i = "inv_misc_herb_15", st = "changed",
             n = { de = "Wildes Wachstum", en = "Overgrowth" },
             d = { de = { "Erhöht die maximale Anzahl an Zielen, die von 'Wucherwurzeln' betroffen sein können, um 1.","Erhöht die maximale Anzahl an Zielen, die von 'Wucherwurzeln' betroffen sein können, um 2." }, en = { "Increases the maximum number of targets you may have affected by Entangling Roots by 1.","Increases the maximum number of targets you may have affected by Entangling Roots by 2." } } },
@@ -2004,9 +2004,9 @@ ns.Data.TalentTrees = {
           { id = 27, r = 4, c = 2, mr = 3, rp = 20, sid = 408248, node = 104935, entry = 129595, i = "ability_druid_eclipse", st = "new",
             n = { de = "Finsternis", en = "Eclipse" },
             d = { de = { "Euer Zauber 'Zorn' verringert die Zauberzeit Eurer nächsten 2 Einsätze von 'Sternenfeuer' um 0.17 Sek. Speichert bis zu 4 Aufladungen. Hält 15 Sek. lang an.","Euer Zauber 'Zorn' verringert die Zauberzeit Eurer nächsten 2 Einsätze von 'Sternenfeuer' um 0.33 Sek. Speichert bis zu 4 Aufladungen. Hält 15 Sek. lang an.","Euer Zauber 'Zorn' verringert die Zauberzeit Eurer nächsten 2 Einsätze von 'Sternenfeuer' um 0.50 Sek. Speichert bis zu 4 Aufladungen. Hält 15 Sek. lang an." }, en = { "Your Wrath spell reduces the cast time of your next 2 Starfire spells by 0.17 sec. Stores up to 4 charges. Lasts 15 sec.","Your Wrath spell reduces the cast time of your next 2 Starfire spells by 0.33 sec. Stores up to 4 charges. Lasts 15 sec.","Your Wrath spell reduces the cast time of your next 2 Starfire spells by 0.50 sec. Stores up to 4 charges. Lasts 15 sec." } } },
-          { id = 28, r = 5, c = 1, mr = 5, rp = 25, sid = 16896, node = 104936, entry = 129596, i = "spell_nature_moonglow", st = "changed",
-            n = { de = "Mondfuror", en = "Moonfury" },
-            d = { de = { "Erhöht den Schaden Eurer Arkan- und Naturzauber um 2%.","Erhöht den Schaden Eurer Arkan- und Naturzauber um 4%.","Erhöht den Schaden Eurer Arkan- und Naturzauber um 6%.","Erhöht den Schaden Eurer Arkan- und Naturzauber um 8%.","Erhöht den Schaden Eurer Arkan- und Naturzauber um 10%." }, en = { "Increases the damage done by your Arcane and Nature spells by 2%.","Increases the damage done by your Arcane and Nature spells by 4%.","Increases the damage done by your Arcane and Nature spells by 6%.","Increases the damage done by your Arcane and Nature spells by 8%.","Increases the damage done by your Arcane and Nature spells by 10%." } } },
+          { id = 28, r = 5, c = 1, mr = 5, rp = 25, sid = 408258, node = 104936, entry = 129596, i = "ability_druid_dreamstate", st = "changed",
+            n = { de = "Traumzustand", en = "Dreamstate" },
+            d = { de = { "Traumzustand","Traumzustand","Traumzustand","Traumzustand","Traumzustand" }, en = { "Dreamstate","Dreamstate","Dreamstate","Dreamstate","Dreamstate" } } },
           { id = 29, r = 6, c = 1, mr = 1, rp = 30, sid = 24858, node = 104937, entry = 129597, i = "spell_nature_forceofnature", st = "changed",
             n = { de = "Moonkingestalt", en = "Moonkin Form" },
             d = { de = { "Verwandelt Euch in die Moonkingestalt. Erhöht die Auslösechance von 'Omen der Klarsicht' um 100%, den Rüstungswert von Gegenständen um 360% und die kritische Trefferchance aller Gruppenmitglieder im Umkreis von 45 Metern um 3%. Schließt sich mit 'Rudelführer' aus. Schützt den Zauberwirker außerdem vor Verwandlungseffekten und verhindert das Wirken von Heilzaubern.<br /><br />Die Gestaltwandlung befreit den Zauberwirker von Verwandlungs- und Bewegungseinschränkungseffekten." }, en = { "Shapeshift into Moonkin Form, increasing Omen of Clarity's chance to trigger by 100%, Armor contribution from items by 360%, and all party members within 45 yards have their Critical Strike chance increased by 3%, exclusive with Leader of the Pack.  Also protects the caster from Polymorph effects and prevents the use of healing spells.<br /><br />The act of shapeshifting frees the caster of Polymorph and Movement Impairing effects." } } },

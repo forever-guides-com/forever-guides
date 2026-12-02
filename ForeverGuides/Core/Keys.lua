@@ -279,6 +279,8 @@ ns.AddLocale("enUS", {
   ["keys.desc.rosterNote"] = "Click on a to-do cell opens its note (the right click does that as well).",
   ["keys.name.farmHudBlipTips"] = "Farm HUD: game tooltips",
   ["keys.desc.farmHudBlipTips"] = "Hold these keys while the Farm HUD is on and the game shows its own tooltips for the tracked ores and herbs. Without them the mouse reaches the world as usual.",
+  ["keys.name.farmHudRareClick"] = "Farm HUD: rare markers",
+  ["keys.desc.farmHudRareClick"] = "Hold these keys while the Farm HUD is on and a click on a rare marker opens its card with the other spawn points. Without them the HUD stays click-through.",
   ["keys.name.rareFoundMove"] = "Rare find window: move",
   ["keys.desc.rareFoundMove"] = "Dragging the find window of a rare enemy with this key moves it, a plain click targets the rare.",
 })
@@ -322,6 +324,8 @@ ns.AddLocale("deDE", {
   ["keys.desc.rosterNote"] = "Klick auf eine Aufgabenzelle öffnet ihre Notiz (der Rechtsklick tut das ebenfalls).",
   ["keys.name.farmHudBlipTips"] = "Farm-HUD: Spiel-Tooltips",
   ["keys.desc.farmHudBlipTips"] = "Halte diese Tasten, solange das Farm-HUD an ist, dann zeigt das Spiel seine eigenen Tooltips für die verfolgten Erze und Kräuter. Ohne sie erreicht die Maus die Welt wie gewohnt.",
+  ["keys.name.farmHudRareClick"] = "Farm-HUD: Rar-Marker",
+  ["keys.desc.farmHudRareClick"] = "Halte diese Tasten, solange das Farm-HUD an ist, dann öffnet ein Klick auf einen Rar-Marker seine Karte mit den weiteren Spawnpunkten. Ohne sie bleibt das HUD durchklickbar.",
   ["keys.name.rareFoundMove"] = "Fundfenster Seltene: verschieben",
   ["keys.desc.rareFoundMove"] = "Ziehen des Fundfensters mit dieser Taste verschiebt es, ein einfacher Klick nimmt den Seltenen ins Ziel.",
 })
@@ -336,5 +340,6 @@ K.Register({ id = "listToEdge", area = "lists", kind = "click", default = "shift
 K.Register({ id = "rosterNote", area = "lists", kind = "click", default = "shift" })
 K.Register({ id = "rareFoundMove", area = "windows", kind = "drag", default = "shift" })
 K.Register({ id = "farmHudBlipTips", area = "farmhud", kind = "hover", default = "alt" })
+K.Register({ id = "farmHudRareClick", area = "farmhud", kind = "click", default = "alt" })
 K.Register({ id = "mapRoutePoint", area = "map", kind = "leftclick", default = "shift" })
 K.Register({ id = "mapMenu", area = "map", kind = "click", default = "alt" })

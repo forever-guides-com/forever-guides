@@ -1,7 +1,9 @@
 -- The one exit for text that goes into the chat. The client refuses a message with an escape it does not know
 -- ("Invalid escape code in chat message") and the receiver gets nothing, so every outgoing text passes
 -- Prepare first. What is left is exactly: plain text, doubled literal pipes and complete client links
--- |cffXXXXXX|H<type>:...|h[...]|h|r of an allowed type. Everything else (colors, textures, links of another
+-- |cffXXXXXX|H<type>:...|h[...]|h|r (or with the named color escape |cn<name>:, which this client uses for the
+-- links it makes itself, e.g. |cnIQ4:|Hitem:...|h[Name]|h|r) of an allowed type, byte for byte as the client
+-- made it. Everything else (colors, textures, links of another
 -- shape or type, line breaks, control characters, broken UTF-8) is reduced to its visible text, and the
 -- result is cut at 255 bytes on a character or link boundary, never inside a link.
 -- Add-on messages (C_ChatInfo.SendAddonMessage) are not chat text and go through ns.Comm with its own limits.
@@ -20,6 +22,11 @@ CS.TYPES = {
   spell = true,
   enchant = true,
   quest = true,
+  -- Whole profession link (|Htrade:...), only ever the client's own text from C_TradeSkillUI.GetTradeSkillListLink
+  -- (ProfessionLink caches it). A well-known add-on posts these on this client; the dev chat probe (case "trade",
+  -- open profession window) is still to confirm the arrival in game. A spell link of a profession rank never
+  -- arrives, the server strips it.
+  trade = true,
 }
 
 -- A quest link is only sent as |Hquest:<id>:0|h[Title]|h: the server mangles the whole message when field 2 is
@@ -54,7 +61,12 @@ local function nextAtom(text, pos)
   end
   -- A complete client link of an allowed type stays whole.
   local from, to, kind = text:find("^|cff%x%x%x%x%x%x|H(%a+):[^|]*|h%[[^|]+%]|h|r", pos)
-  if from and CS.TYPES[kind] and (kind ~= "quest" or text:find("^|cff%x%x%x%x%x%x|Hquest:%d+:0|h", pos)) then
+  local quest = "^|cff%x%x%x%x%x%x|Hquest:%d+:0|h"
+  if not from then
+    from, to, kind = text:find("^|cn[%w_]+:|H(%a+):[^|]*|h%[[^|]+%]|h|r", pos)
+    quest = "^|cn[%w_]+:|Hquest:%d+:0|h"
+  end
+  if from and CS.TYPES[kind] and (kind ~= "quest" or text:find(quest, pos)) then
     return text:sub(from, to), to + 1
   end
   local _, headEnd = text:find("^|H[^|]*|h", pos)
@@ -67,6 +79,9 @@ local function nextAtom(text, pos)
     return "", headEnd + 1
   end
   local _, skipTo = text:find("^|c%x%x%x%x%x%x%x%x", pos)
+  if not skipTo then
+    _, skipTo = text:find("^|cn[%w_]+:", pos)
+  end
   if not skipTo then
     _, skipTo = text:find("^|[rhnkK]", pos)
   end

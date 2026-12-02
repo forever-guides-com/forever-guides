@@ -2,12 +2,14 @@
 -- with a chevron, the title and a state word, and below it the content of the caller. Collapsed it is a thin
 -- strip with the chevron on top and the title as one word turned 90 degrees (stacked letters
 -- where the client cannot turn text); a click anywhere on the strip
--- opens it. The open state is saved per character (default charDB.sidePanelOpen[key]). Without room right of
--- the host the panel goes inside the right edge as an overlay (or to the left edge, opts.fallback = "left").
--- Used by the talent window (TalentFrameOrder), the world map (WorldMapRoutePanel) and the spellbook
--- (SpellbookSide). The panel is our own child frame of the host and never writes a field onto it. It is only
--- built while the client lets this add-on touch the host (ns.ProtectedAllowed); a toggle the client refuses
--- in combat is answered with ns.CombatBlocked and never queued.
+-- opens it. The open state is saved per character (default charDB.sidePanelOpen[key]) unless the caller keeps
+-- it itself (opts.isOpen/opts.setOpen). Without room right of the host the panel goes inside the right edge as
+-- an overlay (or to the left edge, opts.fallback = "left").
+-- Used by the talent window (TalentFrameOrder), the world map (WorldMapRoutePanel), the spellbook
+-- (SpellbookSide), the auction house (AuctionLink) and the group finder filter (LfgFilterPanel, which follows opts.width
+-- and opts.room as its layout changes). The panel is our own child frame of the host and never
+-- writes a field onto it. It is only built while the client lets this add-on touch the host
+-- (ns.ProtectedAllowed, or opts.allowed); a refused toggle is answered with ns.CombatBlocked and never queued.
 local _, ns = ...
 local W, L, Theme, K = ns.W, ns.L, ns.Theme, ns.PageKit
 
@@ -256,6 +258,9 @@ local function chevronOf(p, open)
 end
 
 function SP.IsOpen(p)
+  if p.opts.isOpen then
+    return p.opts.isOpen() == true
+  end
   return readPath(p.store) == true
 end
 
@@ -314,8 +319,6 @@ local function layout(p)
   p.chevron:SetIcon(chevronOf(p, open))
   p.label:SetText(titleOf(p))
   p.label:SetShown(open)
-  p.state:SetText(L["sidepanel.open"])
-  p.state:SetShown(open)
   p.body:SetShown(open)
   if open then
     header:SetHeight(K.scaledHeight(HEADER_H))
@@ -343,16 +346,21 @@ function SP.Refresh(p)
   end
 end
 
--- Opens or closes the panel (nil toggles). Refused while the client holds the host protected.
+-- Opens or closes the panel (nil toggles). Refused while the client holds the host protected (or opts.allowed says no).
 function SP.SetOpen(p, open)
   if open == nil then
     open = not SP.IsOpen(p)
   end
-  if not ns.ProtectedAllowed(p.host) then
+  local allowed = p.opts.allowed or ns.ProtectedAllowed
+  if not allowed(p.host) then
     ns.CombatBlocked()
     return false
   end
-  ns.Store.setChar(p.store, open and true or false)
+  if p.opts.setOpen then
+    p.opts.setOpen(open and true or false)
+  else
+    ns.Store.setChar(p.store, open and true or false)
+  end
   SP.Refresh(p)
   if p.opts.onToggle then
     p.opts.onToggle(open and true or false)
@@ -362,10 +370,11 @@ end
 
 -- opts: key (state and registry), title (text or function), strip (text or function for the letters, default
 -- the title), tip (locale key of the header tooltip), width (default SP.WIDTH), store (path in charDB, default
--- sidePanelOpen.<key>), insetTop and insetBottom (px or function: only for the overlay inside the host, it stays that far below the top and above the bottom edge, default flush), parent (the frame it is a child of, default the host: shows and hides with it), fallback ("inside", default, or "left"), room (px kept free at the right, default
+-- sidePanelOpen.<key>), isOpen() and setOpen(open) (the caller keeps the state instead of the store; setOpen
+-- is called only for a toggle of the player), allowed(host) (may it toggle now, default ns.ProtectedAllowed), insetTop and insetBottom (px or function: only for the overlay inside the host, it stays that far below the top and above the bottom edge, default flush), parent (the frame it is a child of, default the host: shows and hides with it), fallback ("inside", default, or "left"), room (px kept free at the right, default
 -- SP.ROOM), lift(panel) (own frame level, default above the host), build(content, panel) (called once),
 -- onLayout(panel, open), onToggle(open). Returns the panel frame, nil while the host is protected.
--- Fields: header (the button), chevron, label, state, body, mode ("right" | "inside" | "left"), letters.
+-- Fields: header (the button), chevron, label, body, mode ("right" | "inside" | "left"), letters.
 function SP.Attach(host, opts)
   local known = panels[opts.key]
   if known and known.host == host then
@@ -387,13 +396,15 @@ function SP.Attach(host, opts)
   W.Fill(header, "surface2")
   p.header = header
   p.chevron = W.Glyph(header, "chevron-right", CHEVRON, "textSecondary")
-  p.state = W.Text(header, { role = "small", color = "textSecondary" })
-  p.state:SetPoint("RIGHT", -8, 0)
   p.label = W.Text(header, { role = "ui", color = "text" })
   p.label:SetPoint("LEFT", p.chevron, "RIGHT", 6, 0)
-  p.label:SetPoint("RIGHT", p.state, "LEFT", -6, 0)
+  p.label:SetPoint("RIGHT", header, "RIGHT", -8, 0)
   header.fgName = function()
     return titleOf(p)
+  end
+  -- The state is for the screen reader only, never drawn.
+  header.fgDescription = function()
+    return SP.IsOpen(p) and L["sidepanel.open"] or nil
   end
   header:SetScript("OnClick", function()
     SP.SetOpen(p)

@@ -14,11 +14,9 @@
 -- function, the search then ends with the note "blocked". Blizzard's frame lists the result through the same
 -- events by itself; nothing of Blizzard's is written here.
 --
--- S.ShowList: after a started search the window shows its browse tab (the list), whatever tab the click came from.
--- Blizzard's SetActiveTab is a local of its file, so the global handler of tab 2 is the way in (it is what the
--- tab button of the old style calls). Found by name and id only, never by a tab text: the texts are translated.
--- One attempt per click, outside combat, with the filter hook in place and without LFG Filter Forever. A raise or
--- a refusal ends the switching for the session and leaves the search running; the panel keeps its note.
+-- The list of the results is the panel's own (Modules/LfgResults.lua). Blizzard's browse tab is never switched to
+-- from here: its OnShow refreshes the dropdowns that LFGBrowse_DoSearch reads before the protected Search, and a
+-- secure-call wrapper does not make that code secure again.
 local addonName, ns = ...
 local Guard, LB = ns.AutoGuard, ns.LfgBrowseFilterLogic
 
@@ -55,8 +53,8 @@ ns.LfgBrowseSearch = S
 S.TIMEOUT = 15
 
 local busy, note, generation = false, nil, 0
--- ShowList: a switch is running (a refusal then belongs to it, not to the search), and the session switch.
-local switching, switchFailed = false, false
+-- Activity ids (set) of the last search when our panel started it, nil when the game's own search button did.
+local searched = nil
 
 local function api()
   local list = rawget(_G, "C_LFGList")
@@ -227,7 +225,11 @@ function S.Run(categoryID, chosen, none, languages)
     return false
   end
   local list = api()
-  if not list or type(list.Search) ~= "function" or type(categoryID) ~= "number" or categoryID <= 0 then
+  -- No category (0) is not a failed search: the panel disables its button and says so.
+  if type(categoryID) ~= "number" or categoryID <= 0 then
+    return false
+  end
+  if not list or type(list.Search) ~= "function" then
     note = "failed"
     changed()
     return false
@@ -242,6 +244,10 @@ function S.Run(categoryID, chosen, none, languages)
   busy, note = true, nil
   generation = generation + 1
   local mine = generation
+  searched = {}
+  for _, id in ipairs(ids) do
+    searched[id] = true
+  end
   -- Busy before the call: a refusal raises its event inside the call and must find the search running.
   -- The game's function is called from a Lua closure, not handed to pcall: a protected function reached through
   -- pcall is refused as UNKNOWN() in this client, the same call from a plain statement is not.
@@ -273,56 +279,13 @@ function S.Run(categoryID, chosen, none, languages)
   return true
 end
 
-local function frameOf(name)
-  local frame = rawget(_G, name)
-  return type(frame) == "table" and frame or nil
-end
-
--- Shows Blizzard's browse tab after Run started a search. True when the tab was switched, false when nothing was
--- done or the switch failed. Only from the click that started the search, like Run.
-function S.ShowList()
-  local filter = ns.LfgBrowseFilter
-  local window, list = frameOf("LFGParentFrame"), frameOf("LFGBrowseFrame")
-  local show = rawget(_G, "LFGParentFrameTab2_OnClick")
-  if
-    not (busy and note == nil)
-    or switchFailed
-    or type(show) ~= "function"
-    or not (window and list)
-    or not (filter and filter.Installed() and not filter.Foreign())
-    or Guard.Blocked()
-    or window:IsShown() ~= true
-    or list:IsVisible() == true
-  then
-    return false
-  end
-  local secure = rawget(_G, "securecall")
-  switching = true
-  -- A Lua closure, not the game's function handed to pcall (see Run). securecall keeps the taint of this click
-  -- out of the tab's own code, which refreshes the dropdowns of the list.
-  local ok, err = pcall(function()
-    if type(secure) == "function" then
-      secure(show)
-    else
-      show()
-    end
-  end)
-  switching = false
-  if not ok then
-    switchFailed = true
-    ns.Log.warn("lfg tab: %s", tostring(err))
-  end
-  if ok and not switchFailed then
-    -- Run's clear skipped the list while its tab was hidden, and the tab's own redraw may have read the old
-    -- list back: empty it now that it is visible.
-    ns.Safe("lfg-browse-clear", filter.Clear)
-  end
-  return ok and not switchFailed
-end
-
 ns.On("LFG_LIST_SEARCH_RESULTS_RECEIVED", function()
+  -- Any answer, also one of the game's own search, ends an old "failed" note.
   if busy then
     finish(nil)
+  elseif note ~= nil then
+    note = nil
+    changed()
   end
 end)
 
@@ -334,17 +297,111 @@ end)
 
 -- The client names the add-on and the function it refused.
 ns.On("ADDON_ACTION_BLOCKED", function(_, blockedAddon, func)
-  if switching then
-    -- The tab switch was refused: the search itself is fine.
-    if blockedAddon == addonName and not switchFailed then
-      switchFailed = true
-      ns.Log.warn("lfg tab blocked: %s", tostring(func))
-    end
-    return
-  end
   -- A protected call reached through the engine's own wrappers is reported as UNKNOWN(), so that counts too.
   local name = tostring(func)
   if busy and blockedAddon == addonName and (name:find("Search", 1, true) or name:find("UNKNOWN", 1, true)) then
     finish("blocked")
   end
 end)
+
+-- Row colours -------------------------------------------------------------------------------------------------------
+-- The game greys every row whose activities are not selected in ITS activity dropdown. Our search uses the panel's
+-- own activities, so after the game's row update the colours are recomputed against the ids we searched. Nothing
+-- is written into the game's frames or dropdown (that taints the search): only post hooks and widget calls on the
+-- row's own regions. The game calls LFGBrowseSearchEntry_Update through the global name (row init and the result
+-- event), so one hooksecurefunc on the global covers every row, no matter when the row frame was created.
+
+-- The seam for later per-row decisions (panel filters): what a row of the last search of the panel is.
+-- matches = has an activity we searched; dim is reserved and always false.
+function S.RowState(info)
+  local state = { matches = false, dim = false }
+  local ids = type(info) == "table" and Guard.Safe(info.activityIDs)
+  if type(ids) ~= "table" or not searched then
+    return state
+  end
+  for _, id in ipairs(ids) do
+    id = whole(id)
+    if id and searched[id] then
+      state.matches = true
+      break
+    end
+  end
+  return state
+end
+
+local function paint(region, color)
+  if type(region) == "table" and type(region.SetTextColor) == "function" and type(color) == "table" then
+    region:SetTextColor(color.r or 1, color.g or 1, color.b or 1)
+  end
+end
+
+local function recolor(row)
+  local list = api()
+  if not searched or type(row) ~= "table" or row.isDelisted == true or not list then
+    return
+  end
+  local info = type(list.GetSearchResultInfo) == "function" and Guard.Safe(list.GetSearchResultInfo(row.resultID))
+  if type(info) ~= "table" then
+    return
+  end
+  local state = S.RowState(info)
+  local gray = rawget(_G, "GRAY_FONT_COLOR")
+  local nameColor = rawget(_G, "NORMAL_FONT_COLOR")
+  local leader = type(list.GetSearchResultLeaderInfo) == "function"
+    and Guard.Safe(list.GetSearchResultLeaderInfo(row.resultID))
+  local classes = rawget(_G, "RAID_CLASS_COLORS")
+  local class = type(leader) == "table" and label(leader.classFilename)
+  if class and type(classes) == "table" and classes[class] then
+    nameColor = classes[class]
+  end
+  local activityColor = rawget(_G, "LFGBROWSE_ACTIVITY_NOMATCH_FONT_COLOR")
+  if not state.matches then
+    local delisted = rawget(_G, "LFGBROWSE_DELISTED_FONT_COLOR")
+    nameColor, gray, activityColor = delisted, delisted, delisted
+  elseif Guard.Safe(info.hasSelf) == true then
+    activityColor = rawget(_G, "LFGBROWSE_SELF_FONT_COLOR")
+  elseif type(list.GetActiveEntryInfo) == "function" then
+    local active = Guard.Safe(list.GetActiveEntryInfo())
+    local mine = type(active) == "table" and Guard.Safe(active.activityIDs)
+    local theirs = Guard.Safe(info.activityIDs)
+    for _, id in ipairs(type(mine) == "table" and mine or {}) do
+      for _, have in ipairs(type(theirs) == "table" and theirs or {}) do
+        local wanted = whole(id)
+        if wanted and whole(have) == wanted then
+          activityColor = rawget(_G, "LFGBROWSE_ACTIVITY_MATCH_FONT_COLOR")
+        end
+      end
+    end
+  end
+  paint(row.Name, nameColor)
+  paint(row.Level, gray)
+  paint(row.ActivityName, activityColor)
+  if type(row.ClassIcon) == "table" and type(row.ClassIcon.SetDesaturated) == "function" then
+    row.ClassIcon:SetDesaturated(false)
+  end
+end
+
+local hooked = false
+
+-- Called once the browse filter is in place (same delay rules: never while a file loads).
+function S.InstallRows()
+  if
+    hooked
+    or type(hooksecurefunc) ~= "function"
+    or type(rawget(_G, "LFGBrowseSearchEntry_Update")) ~= "function"
+    or type(rawget(_G, "LFGBrowse_DoSearch")) ~= "function"
+  then
+    return false
+  end
+  hooked = true
+  hooksecurefunc("LFGBrowseSearchEntry_Update", function(row)
+    ns.Safe("lfg-row-colors", recolor, row)
+  end)
+  -- The game's own search (button, dropdown change) leaves its colours alone.
+  hooksecurefunc("LFGBrowse_DoSearch", function()
+    searched = nil
+  end)
+  return true
+end
+
+ns.On("FG_LFG_FILTER_INSTALLED", S.InstallRows)

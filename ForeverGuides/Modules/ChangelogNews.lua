@@ -686,7 +686,8 @@ local function build()
     opens = true,
     onClick = function()
       d:Hide()
-      ns.Router:navigate("changelog")
+      -- Main.Show opens the main window too; navigating alone did nothing while it was closed.
+      ns.Main.Show("changelog")
     end,
   })
   d.close = W.Action(d, {

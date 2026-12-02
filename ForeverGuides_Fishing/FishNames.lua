@@ -1,11 +1,11 @@
--- Generated data, do not edit. Data as of 2026-11-11.
+-- Generated data, do not edit. Data as of 2026-11-25.
 local _, fish = ...
 if not fish.FG then
   return
 end
 fish.FishNames = {
   v = 1,
-  build = "1.60.1.70888",
+  build = "1.60.1.71139",
   -- [item id] = English name, the stand-in until the client has loaded the item
   names = {
     [2674] = "Crawler Meat",
@@ -67,7 +67,12 @@ fish.FishNames = {
     [13914] = "70 Pound Mightfish",
     [13915] = "85 Pound Mightfish",
     [18255] = "Runn Tum Tuber",
+    [19803] = "Brownell's Blue Striped Racer",
+    [19805] = "Keefer's Angelfish",
+    [19806] = "Dezian Queenfish",
     [19807] = "Speckled Tastyfish",
+    [19808] = "Rockhide Strongfish",
+    [19975] = "Zulian Mudskunk",
     [21071] = "Raw Sagefish",
     [21153] = "Raw Greater Sagefish",
     [251524] = "Whimsyfin",

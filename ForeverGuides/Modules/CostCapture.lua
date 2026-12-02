@@ -3,8 +3,8 @@
 -- ns.db.trainerCosts. Observed prices win over the shipped Classic data
 -- (ns.CostLogic), so the player sees what he really pays, reputation discounts
 -- included. Entries are keyed "SCOPE:spellId", scope = class token of the
--- player or "WM" for known weapon masters (a few skills like Plate cost
--- differently per class).
+-- player, "WM" for known weapon masters (a few skills like Plate cost
+-- differently per class) or "PROF" for profession trainers.
 local _, ns = ...
 local L, U = ns.L, ns.U
 
@@ -71,6 +71,8 @@ local function cleanEntry(raw)
     n = ns.TrainerLog.CleanText(raw.n, MAX_NAME),
     rk = type(raw.rk) == "number" and raw.rk >= 1 and raw.rk <= 30 and math.floor(raw.rk) or nil,
     s = type(raw.s) == "number" and raw.s >= 1 and math.floor(math.min(raw.s, MAX_COST)) or nil,
+    rs = type(raw.rs) == "number" and raw.rs >= 1 and raw.rs <= 1000 and math.floor(raw.rs) or nil,
+    sk = type(raw.sk) == "string" and raw.sk ~= "" and ns.TrainerLog.CleanText(raw.sk, MAX_NAME) or nil,
   }
   e.disc = (e.s and e.cost < e.s) and true or nil
   return e
@@ -134,6 +136,15 @@ end
 function CC.Get(scope, id)
   local d = data()
   return d and d.items[key(scope, id)] or nil
+end
+
+-- Price of a profession training by spell id: cost, entry. nil when never seen.
+function CC.ProfessionCost(spellId)
+  local e = CC.Get("PROF", spellId)
+  if e then
+    return e.cost, e
+  end
+  return nil
 end
 
 -- Stores or updates one price. Returns "new", "changed", "same", "full" or "invalid".
@@ -305,7 +316,8 @@ end
 
 -- Reads the open trainer window. Returns how many prices were new or changed.
 function CC.Capture()
-  if isPetTrainer() or try(IsTradeskillTrainer) == true then
+  local profession = try(IsTradeskillTrainer) == true
+  if isPetTrainer() then
     return 0
   end
   local total = try(GetNumTrainerServices)
@@ -314,17 +326,27 @@ function CC.Capture()
     return 0
   end
   local npc = trainerNpc()
-  local scope = npc and isWeaponMaster(npc) and "WM" or class
+  local scope = profession and "PROF" or npc and isWeaponMaster(npc) and "WM" or class
   local _, build = GetBuildInfo()
   local recorded = 0
   for i = 1, math.min(total, 400) do
     local name, _, texture, reqLevel, subText = try(GetTrainerServiceInfo, i)
     local cost, isProfession = try(GetTrainerServiceCost, i)
-    if type(name) == "string" and name ~= "" and type(cost) == "number" and cost > 0 and not isProfession then
+    if
+      type(name) == "string"
+      and name ~= ""
+      and type(cost) == "number"
+      and cost > 0
+      and (profession or not isProfession)
+    then
       local rank = rankOf(subText)
       local id = idByTooltip(i) or idByName(name, rank, texture, class) or idByLink(i)
       if id then
         local classic = ns.CostLogic.Static(id, class)
+        local skillName, skillLevel
+        if profession then
+          skillName, skillLevel = try(GetTrainerServiceSkillReq, i)
+        end
         local result = CC.Set(scope, id, {
           cost = cost,
           lvl = reqLevel,
@@ -334,6 +356,8 @@ function CC.Capture()
           n = name,
           rk = rank,
           s = classic,
+          rs = skillLevel,
+          sk = skillName,
         })
         if result == "new" or result == "changed" then
           recorded = recorded + 1

@@ -21,8 +21,10 @@ ns.AddLocale("enUS", {
   ["wm.fish.countNone"] = "none",
   ["wm.fish.win"] = "Fish of this zone",
   ["wm.fish.showTip"] = "Opens a small window with the fish of the zone this map shows, with their chance per cast, the lowest skill to cast and the skill without failed casts. Values of the base game. They can differ in the Forever client.",
+  ["wm.fish.find"] = "Find a fish",
+  ["wm.fish.findTip"] = "Opens the fishing page to search a fish and see where it is caught.",
   ["wm.fish.all"] = "All fishing places",
-  ["wm.fish.allTip"] = "Opens the window with every fishing place and its fish.",
+  ["wm.fish.allTip"] = "Opens the fishing page with every fishing place and its fish.",
   ["wm.fish.detail"] = "%s: cast from skill %d, no failed casts from skill %d",
   ["wm.fish.noZone"] = "Open a zone map to see its fish.",
   ["wm.fish.none"] = "No fishing place is known for this zone.",
@@ -40,8 +42,10 @@ ns.AddLocale("deDE", {
   ["wm.fish.countNone"] = "keine",
   ["wm.fish.win"] = "Fische dieser Zone",
   ["wm.fish.showTip"] = "Öffnet ein kleines Fenster mit den Fischen der Zone, die diese Karte zeigt, mit Chance pro Wurf, Mindest-Skill zum Auswerfen und Skill ohne Fehlwürfe. Werte des Basisspiels. Im Forever-Client können sie abweichen.",
+  ["wm.fish.find"] = "Fisch suchen",
+  ["wm.fish.findTip"] = "Öffnet die Angelseite, um einen Fisch zu suchen und zu sehen, wo er gefangen wird.",
   ["wm.fish.all"] = "Alle Angelplätze",
-  ["wm.fish.allTip"] = "Öffnet das Fenster mit allen Angelplätzen und ihren Fischen.",
+  ["wm.fish.allTip"] = "Öffnet die Angelseite mit allen Angelplätzen und ihren Fischen.",
   ["wm.fish.detail"] = "%s: Auswerfen ab Skill %d, ohne Fehlwürfe ab Skill %d",
   ["wm.fish.noZone"] = "Öffne eine Zonenkarte, um ihre Fische zu sehen.",
   ["wm.fish.none"] = "Für diese Zone ist kein Angelplatz bekannt.",
@@ -211,6 +215,19 @@ local function build()
     end,
   })
   done:SetPoint("BOTTOMRIGHT", -SIDE, 14)
+  local find = W.Button(f, {
+    key = "wm.fish.find",
+    tooltip = "wm.fish.find",
+    tooltipText = "wm.fish.findTip",
+    opens = true,
+    onClick = function()
+      local p = places()
+      if p and p.Open then
+        p.Open()
+      end
+    end,
+  })
+  find:SetPoint("BOTTOMLEFT", SIDE, 14)
 
   -- Reads the zone of the map again: the window follows it while it is open.
   function win.Refresh()

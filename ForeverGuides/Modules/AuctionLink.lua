@@ -1,13 +1,18 @@
--- Side tab at the auction house window (AuctionHouseFrame, load on demand with Blizzard_AuctionHouseUI;
--- AuctionFrame on the classic layout) with a small docked window of two tabs. "Shopping list": the list of
--- the chosen profession route with tick boxes and the buttons "Send to shopping list" and "Copy as text".
--- "Settings": price data, the full scan and the options of the price database (AuctionSettings.lua).
--- Without a chosen route the list tab only says so and offers the route page. The list tab shows the same rows as the
--- shopping window (S.View, ProfessionShop.lua): icon and quality colored name, have/need per row, the
--- view (combined or by reason) and the craft or buy choice. A click on a row searches the item in this window (RowClick), the box
--- ticks it, "Details" in the title opens the shopping window. The panel opens by itself with the
--- auction house while the list has open positions (setting autoOpen, default on), on the list tab;
--- closing it by hand keeps it closed until the next visit. The tab chosen last is kept for the session.
+-- Collapsible side panel at the right edge of the auction house window (AuctionHouseFrame, load on demand
+-- with Blizzard_AuctionHouseUI; AuctionFrame on the classic layout), the shared ns.SidePanel as at the
+-- talent window: collapsed a thin strip with the turned word "Shopping list", expanded a panel over the
+-- whole height of the window with two tabs. "Shopping list": the list of the chosen profession route
+-- with tick boxes and the buttons "Send to shopping list" and "Copy as text". "Settings": price data,
+-- the full scan and the options of the price database (AuctionSettings.lua). "Details" right of the tabs
+-- opens the shopping window. Without a chosen route the list tab only says so and offers the route page.
+-- The list tab shows the same rows as the shopping window (S.View, ProfessionShop.lua): icon and quality
+-- colored name, have/need per row, the view (combined or by reason) and the craft or buy choice. A click
+-- on a row searches the item in this window (RowClick), the box ticks it. The logo side tab hangs at the
+-- outer edge of the strip or panel, as at the talent window, and opens the profession route page.
+-- Open state: a toggle of the player on the strip is remembered account-wide (option panelOpen) and
+-- wins at later visits and reloads. Without such a choice the panel expands by itself once per visit
+-- while the list has open positions (setting autoOpen, default on), on the list tab; that stays for the
+-- session and is not stored. The tab chosen last is kept for the session.
 -- Like every control here it is not on the Tab ring of the main window (the ring must not reach a
 -- Blizzard window); the panel has a small keyboard walk of its own that only listens while a control
 -- of it has the focus (or Tab is pressed over it) and passes every other key on.
@@ -25,9 +30,11 @@ local A = {}
 ns.AuctionLink = A
 
 ns.AddLocale("enUS", {
-  ["auctionlink.tab"] = "Forever Guides: Auction house",
-  ["auctionlink.tab.tip"] = "Shopping list, price data and the full scan.",
+  ["auctionlink.tab"] = "Forever Guides: Profession route",
+  ["auctionlink.tab.tip"] = "Opens the profession route with its shopping list.",
   ["auctionlink.title"] = "Auction house",
+  ["auctionlink.strip"] = "Shopping list",
+  ["auctionlink.strip.tip"] = "Shopping list, price data and the full scan.",
   ["auctionlink.tabShop"] = "Shopping list",
   ["auctionlink.tabShop.tip"] = "The shopping list of your profession route.",
   ["auctionlink.tabSettings"] = "Settings",
@@ -39,9 +46,11 @@ ns.AddLocale("enUS", {
   ["auctionlink.detailsTip"] = "Opens the shopping list window.",
 })
 ns.AddLocale("deDE", {
-  ["auctionlink.tab"] = "Forever Guides: Auktionshaus",
-  ["auctionlink.tab.tip"] = "Einkaufsliste, Preisdaten und kompletter Scan.",
+  ["auctionlink.tab"] = "Forever Guides: Berufsroute",
+  ["auctionlink.tab.tip"] = "Öffnet die Berufsroute mit ihrer Einkaufsliste.",
   ["auctionlink.title"] = "Auktionshaus",
+  ["auctionlink.strip"] = "Einkaufsliste",
+  ["auctionlink.strip.tip"] = "Einkaufsliste, Preisdaten und kompletter Scan.",
   ["auctionlink.tabShop"] = "Einkaufsliste",
   ["auctionlink.tabShop.tip"] = "Die Einkaufsliste deiner Berufsroute.",
   ["auctionlink.tabSettings"] = "Einstellungen",
@@ -54,10 +63,12 @@ ns.AddLocale("deDE", {
 })
 
 local HOSTS = { "AuctionHouseFrame", "AuctionFrame" }
-local TAB_INSET, TAB_DROP, TAB_SIZE = 4, 40, 52 -- as the side tabs of the other windows
-local PANEL_W, PANEL_H = 460, 546
-local PAGE_TOP, TABS_TOP = 70, 38 -- the pages start below the title and the tab row
-local PANEL_GAP = 4 -- between the tab and the panel
+local KEY = "auctionhouse" -- of the side panel
+local TAB_INSET, TAB_DROP = 4, 40 -- as the side tabs of the other windows
+local PANEL_W = 460
+local TABS_TOP, TABS_H = 8, 28
+local PAGE_TOP = TABS_TOP + TABS_H + 6 -- the pages start below the tab row
+local INSET_TOP = 28 -- the overlay inside the window keeps its title bar and close button free
 local PAD, ROW_H, BOX, ICON = 8, 22, 16, 18
 local PROG_W, CRAFT_W, MAG = 62, 40, 12
 local SEP_GAP = 8 -- space above a group of the by reason view, narrower than in the window
@@ -361,10 +372,11 @@ local function usableControl(frame)
   return frame:IsVisible() and (not frame.IsEnabled or frame:IsEnabled())
 end
 
--- The controls of the shown page in reading order: title bar, tabs, then the page.
+-- The controls of the shown page in reading order: the strip header, Details, tabs, then the page. Collapsed
+-- only the header is visible.
 local function walk(rec)
   local panel = rec.panel
-  local list = { panel.details, panel.close, panel.tabs.buttons.list, panel.tabs.buttons.settings }
+  local list = { rec.strip, panel.details, panel.tabs.buttons.list, panel.tabs.buttons.settings }
   local page = rec.tabId == "settings" and panel.settings.controls
     or {
       panel.open,
@@ -462,7 +474,7 @@ local function onKey(rec, key)
       clearFocus(rec)
       return true
     end
-  elseif focus or (key == "TAB" and rec.panel:IsMouseOver()) then
+  elseif focus or (key == "TAB" and rec.side:IsMouseOver()) then
     if key == "TAB" then
       -- Shift+Tab is the fixed convention for going back, not a gesture of the key registry.
       local shift = rawget(_G, "IsShiftKeyDown")
@@ -485,7 +497,7 @@ local function onKey(rec, key)
 end
 
 local function setupKeys(rec)
-  local keys = CreateFrame("Frame", nil, rec.panel)
+  local keys = CreateFrame("Frame", nil, rec.side)
   if not ns.can.propagateKeyboard then
     return
   end
@@ -514,38 +526,26 @@ local function applyTab(rec, id)
   end
 end
 
-local function buildPanel(host, level)
-  local panel = CreateFrame("Frame", nil, host)
-  panel:SetSize(PANEL_W, PANEL_H)
-  panel:SetPoint("TOPLEFT", host, "TOPRIGHT", TAB_INSET + TAB_SIZE + PANEL_GAP, -TAB_DROP)
-  panel:SetFrameLevel(level)
-  panel:EnableMouse(true)
-  W.Fill(panel, "surface", 1)
-  W.Border(panel, "white")
+-- The content of the expanded side panel: Details and the tab row on top, the pages below.
+local function buildPanel(parent, host)
+  local panel = CreateFrame("Frame", nil, parent)
+  panel:SetAllPoints()
+  -- Hidden while it is built, so no page paints before the side panel says it is expanded.
   panel:Hide()
-
-  panel.close = W.CloseButton(panel, {
-    onClick = function()
-      panel:Hide()
-    end,
-  })
-  -- "Details" opens (or raises) the shopping list window, left of the close button.
+  -- "Details" opens (or raises) the shopping list window, at the right end of the tab row.
   panel.details = W.Action(panel, {
     key = "auctionlink.details",
     icon = "open",
     tooltip = "auctionlink.details",
     tooltipText = "auctionlink.detailsTip",
-    height = W.CLOSE_SIZE,
+    height = TABS_H,
     opens = true,
     onClick = function()
       SW.Open()
     end,
   })
   panel.details:SetWidth(panel.details:FullWidth())
-  panel.details:SetPoint("TOPRIGHT", panel.close, "TOPLEFT", -4, 0)
-  panel.title = W.Text(panel, { key = "auctionlink.title", role = "h3", family = "heading", color = "accent2" })
-  panel.title:SetPoint("TOPLEFT", PAD, -10)
-  panel.title:SetPoint("TOPRIGHT", panel.details, "TOPLEFT", -4, -6)
+  panel.details:SetPoint("TOPRIGHT", -PAD, -TABS_TOP)
 
   -- The two tabs (a tooltip each) and their pages below: the list and the settings.
   panel.tabs = W.Tabs(panel, {
@@ -557,7 +557,7 @@ local function buildPanel(host, level)
     end,
   })
   panel.tabs:SetPoint("TOPLEFT", PAD, -TABS_TOP)
-  panel.tabs:SetPoint("TOPRIGHT", -PAD, -TABS_TOP)
+  panel.tabs:SetPoint("TOPRIGHT", panel.details, "TOPLEFT", -6, 0)
   for _, tab in ipairs(TAB_IDS) do
     local button = panel.tabs.buttons[tab.id]
     W.AttachTooltip(button, tab.key, tab.tip)
@@ -679,7 +679,6 @@ local function buildPanel(host, level)
 
   -- The Tab ring belongs to the main window, which must not reach buttons on a Blizzard window.
   for _, frame in ipairs({
-    panel.close,
     panel.details,
     panel.open,
     panel.send,
@@ -696,12 +695,35 @@ local function buildPanel(host, level)
   }) do
     ns.BlizzardLinks.LeaveFocusRing(frame)
   end
-  -- The keyboard ring of the panel's own walk, created last so it draws over the controls.
-  panel.ring = CreateFrame("Frame", nil, panel)
-  panel.ring:SetFrameLevel(math.min(level + RING_BOOST, LEVEL_CAP))
-  W.Border(panel.ring, "actionHi", 1, 3)
-  panel.ring:Hide()
   return panel
+end
+
+-- The logo tab hangs at the outer edge of the strip or the expanded panel, as at the talent window; while
+-- the panel lies inside the window as an overlay it stays at the window edge.
+local function placeTab(rec)
+  local side, tab = rec.side, rec.tab
+  if not (side and tab) then
+    return
+  end
+  tab:ClearAllPoints()
+  tab:SetPoint("TOPLEFT", side.mode == "right" and side or side.host, "TOPRIGHT", TAB_INSET, -TAB_DROP)
+end
+
+-- What the player chose by hand wins; without a choice the panel shows what the automatic opening did in
+-- this session (never stored).
+local session = { auto = false }
+
+local function isOpen()
+  local choice = S.Option("panelOpen")
+  if choice ~= nil then
+    return choice == "open"
+  end
+  return session.auto
+end
+
+-- Only the player's own toggles are remembered, not the automatic opening, a hide of the window or a reload.
+local function setOpen(open)
+  S.SetOption("panelOpen", open and "open" or "closed")
 end
 
 local function build(host)
@@ -710,40 +732,80 @@ local function build(host)
   rec.tab = ns.BlizzardLinks.CreateSideTab(host, {
     key = "auctionlink.tab",
     tip = "auctionlink.tab.tip",
-    onClick = A.Toggle,
+    onClick = function()
+      openRoutePage(host)
+    end,
     point = "TOPLEFT",
     rel = host,
     relPoint = "TOPRIGHT",
     x = TAB_INSET,
     y = -TAB_DROP,
   })
-  rec.panel = buildPanel(host, level)
-  rec.ring = rec.panel.ring
-  rec.panel.rec = rec
-  rec.panel:SetScript(
-    "OnShow",
-    ns.Wrap("auctionlink-show", function()
-      rec.tab:fgSetSelected(true)
-      refresh(rec)
-    end)
-  )
-  rec.panel:SetScript(
-    "OnHide",
-    ns.Wrap("auctionlink-hide", function()
-      rec.tab:fgSetSelected(false)
-      rec.panel.search.Reset()
-      clearFocus(rec)
-      ns.AuctionSettings.Acknowledge()
-    end)
-  )
+  rec.side = ns.SidePanel.Attach(host, {
+    key = KEY,
+    title = function()
+      return L["auctionlink.title"]
+    end,
+    strip = function()
+      return L["auctionlink.strip"]
+    end,
+    tip = "auctionlink.strip.tip",
+    width = PANEL_W,
+    isOpen = isOpen,
+    setOpen = setOpen,
+    -- Our own frames only, still everything here waits for the end of combat.
+    allowed = function(frame)
+      return not inCombat() and ns.ProtectedAllowed(frame)
+    end,
+    insetTop = INSET_TOP,
+    lift = function(side)
+      ns.Layer.SetTreeLevel(side, level)
+    end,
+    build = function(body)
+      rec.panel = buildPanel(body, host)
+      rec.panel.rec = rec
+      rec.panel:SetScript(
+        "OnShow",
+        ns.Wrap("auctionlink-show", function()
+          refresh(rec)
+        end)
+      )
+      rec.panel:SetScript(
+        "OnHide",
+        ns.Wrap("auctionlink-hide", function()
+          rec.panel.search.Reset()
+          -- A collapse by keyboard keeps the focus on the header.
+          if rec.focus ~= rec.strip then
+            clearFocus(rec)
+          end
+          ns.AuctionSettings.Acknowledge()
+        end)
+      )
+    end,
+    onLayout = function(_, open)
+      rec.panel:SetShown(open)
+      placeTab(rec)
+    end,
+  })
+  if not rec.side then
+    error("auction house window is protected")
+  end
+  rec.strip = rec.side.header
+  ns.BlizzardLinks.LeaveFocusRing(rec.strip)
+  -- The keyboard ring of the panel's own walk, created last so it draws over the controls.
+  rec.ring = CreateFrame("Frame", nil, rec.side)
+  rec.ring:SetFrameLevel(math.min(rec.side:GetFrameLevel() + RING_BOOST, LEVEL_CAP))
+  W.Border(rec.ring, "actionHi", 1, 3)
+  rec.ring:Hide()
   setupKeys(rec)
   rec.panel.tabs:Select(lastTab)
+  placeTab(rec)
   return rec
 end
 
 -- Public ------------------------------------------------------------------------------------------
 
--- Builds tab and panel once for the auction house window. False while there is no window yet, in
+-- Builds tab and side panel once for the auction house window. False while there is no window yet, in
 -- combat, or after a failed build.
 function A.Install()
   local host = hostFrame()
@@ -753,7 +815,7 @@ function A.Install()
   if parts[host] ~= nil then
     return parts[host] ~= false
   end
-  if inCombat() then
+  if inCombat() or not ns.ProtectedAllowed(host) then
     return false
   end
   local ok, rec = ns.Safe("auctionlink-build", build, host)
@@ -786,16 +848,17 @@ function A.Tab()
   return rec and rec.tabId or lastTab
 end
 
-function A.Toggle()
+-- Expands or collapses the panel as a toggle of the player (nil toggles). Refused in combat.
+function A.Toggle(open)
   local rec = A.Parts()
-  if not rec or inCombat() then
-    return
+  if rec then
+    rec.side:SetOpen(open)
   end
-  if rec.panel:IsShown() then
-    rec.panel:Hide()
-  else
-    rec.panel:Show()
-  end
+end
+
+function A.IsOpen()
+  local rec = A.Parts()
+  return rec ~= nil and rec.side:IsOpen()
 end
 
 -- The rows the panel lists, for the tests.
@@ -804,9 +867,9 @@ function A.Rows()
   return rec and rec.list or {}
 end
 
--- The panel opens by itself once per visit while the list has open positions and the player did not
+-- The panel expands by itself once per visit while the list has open positions and the player did not
 -- switch it off. The panel is ours, so there is nothing protected in it; like everything here it
--- waits for the end of combat. Closing it by hand sticks until the next visit (A.opened).
+-- waits for the end of combat. A hand-collapsed panel (panelOpen = "closed") stays collapsed.
 local visit = { opened = false }
 
 local function hasOpenPositions()
@@ -822,10 +885,14 @@ local function autoOpen()
   if not rec or visit.opened or inCombat() or not S.Option("autoOpen") then
     return
   end
+  if S.Option("panelOpen") == "closed" then
+    return
+  end
   visit.opened = true
-  if hasOpenPositions() and not rec.panel:IsShown() then
+  if hasOpenPositions() and not rec.side:IsOpen() then
     A.SelectTab("list")
-    rec.panel:Show()
+    session.auto = true
+    rec.side:Refresh()
   end
 end
 

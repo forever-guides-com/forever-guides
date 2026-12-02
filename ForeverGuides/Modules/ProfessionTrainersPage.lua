@@ -38,6 +38,8 @@ ns.AddLocale("enUS", {
   ["proftrainers.classic"] = "Not verified in Forever",
   ["proftrainers.npc"] = "NPC ID %d",
   ["proftrainers.inf"] = "Rank derived from the recipe level",
+  ["proftrainers.source.book"] = "Book",
+  ["proftrainers.source.quest"] = "Quest",
   ["proftrainers.noPos"] = "Location unknown, coordinates missing",
   ["proftrainers.total"] = "Trainers: %d, with coordinates: %d",
   ["proftrainers.empty"] = "No trainers for this selection.",
@@ -75,6 +77,8 @@ ns.AddLocale("deDE", {
   ["proftrainers.classic"] = "In Forever nicht verifiziert",
   ["proftrainers.npc"] = "NPC-ID %d",
   ["proftrainers.inf"] = "Rang aus Rezeptstufe abgeleitet",
+  ["proftrainers.source.book"] = "Buch",
+  ["proftrainers.source.quest"] = "Quest",
   ["proftrainers.noPos"] = "Standort unbekannt, Koordinaten fehlen",
   ["proftrainers.total"] = "Lehrer: %d, davon mit Koordinaten: %d",
   ["proftrainers.empty"] = "Keine Lehrer für diese Auswahl.",
@@ -90,17 +94,23 @@ local MIN_ROWS = 3
 
 local FACTION_KEY = { A = "kit.faction.A", H = "kit.faction.H", N = "proftrainers.neutral" }
 
-local function rankName(rank)
+local function rankName(rank, entry)
   local key = "profroute.rank." .. tostring(rank)
   local text = L[key]
-  return text ~= key and text or tostring(rank)
+  text = text ~= key and text or tostring(rank)
+  local source = entry and PL.RankSource(entry, rank)
+  if source then
+    return string.format("%s · %s", text, L["proftrainers.source." .. source])
+  end
+  return text
 end
 
 -- "Apprentice (up to 75), Journeyman (up to 150)".
 local function ranksText(entry)
   local parts = {}
   for _, r in ipairs(entry.ranks) do
-    parts[#parts + 1] = r.max and string.format(L["profroute.rankHead"], rankName(r.rank), r.max) or rankName(r.rank)
+    local name = rankName(r.rank, entry)
+    parts[#parts + 1] = r.max and string.format(L["profroute.rankHead"], name, r.max) or name
   end
   return table.concat(parts, ", ")
 end

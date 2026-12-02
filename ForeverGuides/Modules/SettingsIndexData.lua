@@ -70,6 +70,23 @@ ns.SettingsIndexData = {
     },
   },
   {
+    id = "alerts.main", feature = "alerts", title = "alerts.heading", intro = "alerts.hint",
+    controls = {
+      { key = "alerts.master", kind = "toggle", id = "alerts-master", tip = "alerts.master.tip" },
+      { key = "alerts.channel", kind = "choice", id = "alerts-channel", hint = "alerts.custom.help", tip = "alerts.channel.tip" },
+      { key = "alerts.bags.full", kind = "toggle", id = "alerts-bags-full-on", tip = "alerts.bags.full.tip" },
+      { key = "alerts.set.sound", kind = "choice", id = "alerts-bags-full-sound", tip = "alerts.set.sound.tip" },
+      { key = "alerts.set.visual", kind = "choice", id = "alerts-bags-full-visual", tip = "alerts.set.visual.tip" },
+      { key = "alerts.set.test", kind = "action", id = "alerts-bags-full-test", tip = "alerts.set.test.tip" },
+      { key = "alerts.fishing.catch", kind = "toggle", id = "alerts-fishing-catch-on", hint = "alerts.needs.fishing", tip = "alerts.fishing.catch.tip" },
+      { key = "alerts.fishing.escaped", kind = "toggle", id = "alerts-fishing-escaped-on", hint = "alerts.needs.fishing", tip = "alerts.fishing.escaped.tip" },
+      { key = "alerts.fishing.nobite", kind = "toggle", id = "alerts-fishing-nobite-on", hint = "alerts.needs.fishing", tip = "alerts.fishing.nobite.tip" },
+      { key = "alerts.set.throttle", kind = "slider", id = "alerts-bags-full-throttle", tip = "alerts.set.throttle.tip" },
+      { key = "alerts.set.repeat", kind = "slider", id = "alerts-bags-full-repeatSec", tip = "alerts.set.repeat.tip" },
+      { key = "alerts.bags.threshold", kind = "slider", id = "alerts-bags-full-threshold" },
+    },
+  },
+  {
     id = "automation.control", feature = "automation", title = "auto.set.heading", intro = "auto.set.hint",
     controls = {
       { key = "auto.set.key", kind = "choice", id = "auto-autoKey", tip = "auto.set.keyTip" },
@@ -182,6 +199,7 @@ ns.SettingsIndexData = {
       { key = "keys.name.rosterNote", kind = "choice", id = "keys-rosterNote", hint = "keys.desc.rosterNote" },
       { key = "keys.name.rareFoundMove", kind = "choice", id = "keys-rareFoundMove", hint = "keys.desc.rareFoundMove" },
       { key = "keys.name.farmHudBlipTips", kind = "choice", id = "keys-farmHudBlipTips", hint = "keys.desc.farmHudBlipTips" },
+      { key = "keys.name.farmHudRareClick", kind = "choice", id = "keys-farmHudRareClick", hint = "keys.desc.farmHudRareClick" },
       { key = "keys.name.mapRoutePoint", kind = "choice", id = "keys-mapRoutePoint", hint = "keys.desc.mapRoutePoint" },
       { key = "keys.name.mapMenu", kind = "choice", id = "keys-mapMenu", hint = "keys.desc.mapMenu" },
       { key = "keys.set.resetAll", kind = "action", id = "keys-reset-all", tip = "keys.set.resetAllTip" },
@@ -517,6 +535,16 @@ ns.SettingsIndexData = {
     },
   },
   {
+    id = "fishing.hub", feature = "fishing", title = "settings.card.fishing.hub", intro = "fish.set.hubIntro",
+    controls = {
+      { key = "fish.set.open", kind = "action", id = "fishing-open", hint = "fish.set.openHint" },
+      { key = "fishing.opt.recapPopup", kind = "toggle", id = "fishing-recapPopup", hint = "fishing.opt.recapPopup.hint" },
+      { key = "fishing.opt.trackerAuto", kind = "toggle", id = "fishing-trackerAuto", hint = "fishing.opt.trackerAuto.hint" },
+      { key = "fish.set.valueSource", kind = "choice", id = "fishing-valueSource", hint = "fish.set.valueSource.hint" },
+      { key = "fish.set.alerts", kind = "action", id = "fishing-alerts" },
+    },
+  },
+  {
     id = "fishing.cast", feature = "fishing", title = "settings.card.fishing.cast", intro = "fishing.set.neverAuto", addon = "fishing",
     text = {
       ["fishing.opt.doubleClick"] = { de = "Auswerfen und Einholen mit einem Doppelklick", en = "Cast and reel in with a double click" },
@@ -553,6 +581,8 @@ ns.SettingsIndexData = {
       ["fishing.opt.autoLoot.hint"] = { de = "Nimmt jedes Item eines Fangs, sobald sich das Beutefenster öffnet, unabhängig von der Spieleinstellung.", en = "Takes every item of a catch as soon as the loot window opens, regardless of the game setting." },
       ["fishing.opt.bobberMark"] = { de = "Eigenes Symbol am Schwimmer", en = "Own icon at the bobber" },
       ["fishing.opt.bobberMark.hint"] = { de = "Ersetzt das Spielsymbol über dem Schwimmer durch ein eigenes Symbol, das näher am Schwimmer sitzt. Solange die Angel draußen ist, ist das Spielsymbol ausgeblendet und das neue hängt an der Namensplakette des Schwimmers. Blendet das Spiel diese Plakette aus, erscheint kein Symbol. Braucht die Taste oder den Doppelklick.", en = "Replaces the game icon above the bobber with your own icon, placed closer to it. While the line is out, the game icon is hidden and the new one hangs on the name plate of the bobber. If the game hides that plate, no icon shows. Needs the key or the double click." },
+      ["fishing.opt.bobberPulse"] = { de = "Größeres, pulsierendes Symbol", en = "Bigger, pulsing icon" },
+      ["fishing.opt.bobberPulse.hint"] = { de = "Macht das eigene Symbol größer und lässt es pulsieren, damit du das Eintauchen beim Biss besser siehst. Das Spiel meldet den Biss nicht, das Symbol zeigt nur, welcher Schwimmer deiner ist. Wirkt nur mit dem eigenen Symbol.", en = "Makes the own icon bigger and lets it pulse so you see the dip at a bite more easily. The game does not report the bite, the icon only shows which bobber is yours. Only used with the own icon." },
       ["fishing.opt.effectVolume"] = { de = "Effektlautstärke beim Angeln", en = "Effects volume while fishing" },
       ["fishing.opt.effectVolume.hint"] = { de = "Die Lautstärke des Reglers Effekte im Spiel, solange die Angel draußen ist. Das Platschen bei einem Biss ist ein Effekt.", en = "The volume of the Effects slider of the game while the line is out. The splash of a bite is an effect." },
       ["fishing.opt.hideBobberIcon"] = { de = "Symbol über dem Schwimmer ausblenden", en = "Hide the icon over the bobber" },
@@ -563,6 +593,8 @@ ns.SettingsIndexData = {
       ["fishing.opt.improveSound.hint"] = { de = "Solange die Angel draußen ist, werden Musik, Umgebung und Begleitergeräusche leise und Effekte laut, damit du den Biss hörst. Danach kommen deine eigenen Toneinstellungen zurück.", en = "While the line is out, music, ambience and pet sounds go quiet and effects play loud, so you hear the bite. Your own sound settings come back afterwards." },
       ["fishing.opt.markOffset"] = { de = "Abstand des Symbols", en = "Icon distance" },
       ["fishing.opt.markOffset.hint"] = { de = "Wie weit unter dem Ankerpunkt des Schwimmers das eigene Symbol sitzt, in Pixeln (ein kleinerer Wert liegt weiter unten). Der Standardwert ist nur ein Startwert: Ziehe den Regler bei ausgeworfener Angel, bis das Symbol passend über dem Schwimmer sitzt. Wirkt nur mit dem eigenen Symbol.", en = "How far below the anchor point of the bobber the own icon sits, in pixels (a lower value is further down). The default is only a starting value, pull the slider while the line is out until the icon sits right over the bobber. Only used with the own icon." },
+      ["fishing.opt.markSize"] = { de = "Größe des Symbols", en = "Icon size" },
+      ["fishing.opt.markSize.hint"] = { de = "Größe des pulsierenden Symbols in Pixeln. Wirkt nur mit dem größeren, pulsierenden Symbol.", en = "Size of the pulsing icon in pixels. Only used with the bigger, pulsing icon." },
       ["fishing.opt.soundVolume"] = { de = "Lautstärke beim Angeln", en = "Volume while fishing" },
       ["fishing.opt.soundVolume.hint"] = { de = "Die Gesamtlautstärke, solange die Angel draußen ist.", en = "The master volume while the line is out." },
       ["settings.card.fishing.sound"] = { de = "Ton und Anzeige", en = "Sound and display" },
@@ -575,6 +607,8 @@ ns.SettingsIndexData = {
       { key = "fishing.opt.hideBobberIcon", kind = "toggle", id = "fishing-hideBobberIcon", hint = "fishing.opt.hideBobberIcon.hint" },
       { key = "fishing.opt.bobberMark", kind = "toggle", id = "fishing-bobberMark", hint = "fishing.opt.bobberMark.hint" },
       { key = "fishing.opt.markOffset", kind = "slider", id = "fishing-markOffset", hint = "fishing.opt.markOffset.hint" },
+      { key = "fishing.opt.bobberPulse", kind = "toggle", id = "fishing-bobberPulse", hint = "fishing.opt.bobberPulse.hint" },
+      { key = "fishing.opt.markSize", kind = "slider", id = "fishing-markSize", hint = "fishing.opt.markSize.hint" },
       { key = "fishing.opt.autoLoot", kind = "toggle", id = "fishing-autoLoot", hint = "fishing.opt.autoLoot.hint" },
     },
   },
@@ -769,6 +803,12 @@ ns.SettingsIndexData = {
     id = "chaturl.main", feature = "chatname", title = "chaturl.heading", intro = "chaturl.hint",
     controls = {
       { key = "chaturl.enable", kind = "toggle", id = "chaturl-enable", tip = "chaturl.enable.tip" },
+    },
+  },
+  {
+    id = "messageplan.main", feature = "chatname", title = "msgplan.set.heading",
+    controls = {
+      { key = "msgplan.set.enabled", kind = "toggle", tip = "msgplan.set.enabledTip" },
     },
   },
   {
@@ -1126,6 +1166,11 @@ ns.SettingsIndexData = {
   },
   {
     id = "consents.versionCheck", feature = "consents", title = "consent.versionCheck.label", intro = "consent.versionCheck.hint",
+    controls = {
+    },
+  },
+  {
+    id = "consents.fishContest", feature = "consents", title = "consent.fishContest.label", intro = "consent.fishContest.hint",
     controls = {
     },
   },

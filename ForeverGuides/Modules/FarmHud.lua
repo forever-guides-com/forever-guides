@@ -9,7 +9,8 @@
 -- instances, during a loading screen, at logout and when a step fails. Combat only shows or hides our
 -- own frames. docs/TAINT-AUDIT.md lists what is touched.
 --
--- The HUD, its overlay and our pins take no mouse, so clicks go through to the world. The tooltips of our spot
+-- The HUD, its overlay and our pins take no mouse, so clicks go through to the world (the rare pins take clicks
+-- only while the key of farmHudRareClick is held). The tooltips of our spot
 -- symbols come from a cursor poll (Modules/FarmHudTip.lua) that runs only while the cursor is over the HUD.
 local _, ns = ...
 local FH, Layer = ns.FarmHudLogic, ns.MinimapLayer
@@ -243,7 +244,15 @@ end
 
 -- The minimap takes the mouse only while the key is held and the HUD is up. In combat with a protected
 -- minimap nothing is touched.
+local function syncRareClicks()
+  local MR = ns.MinimapRareSource
+  if MR then
+    MR.SetHudClicks(state.attached == true and state.shown == true, ns.Keys.Matches("farmHudRareClick"))
+  end
+end
+
 local function syncMouse()
+  syncRareClicks()
   local mm = minimap()
   if not mm then
     return

@@ -468,7 +468,7 @@ ForeverGuides.RecipeData["blacksmithing"] = {
     {ch=true,g=2460,i=12643,mats={{12365,1}},n={"Verdichteter Gewichtsstein","Dense Weightstone"},s=16640,sk={225,230,233,235},src="t"},
     {ch=true,g=2482,i=7947,mats={{3860,12},{6037,6},{7910,2},{7966,1},{4304,2}},n={"Ebenholzmesser","Ebon Shiv"},pat={8030},rs={cost={c=10000},k="vendor",npcs={{fa="b",id=11278,n="Magnus Frostwake",z="Westliche Pestländer",zid=28}}},s=10013,sk={230,255,268,280},src="i",st=1,tl={162}},
     {ch=true,g=2476,i=7933,mats={{3860,14},{4304,4}},n={"Schwere Mithrilstiefel","Heavy Mithril Boots"},rank="artisan",s=9968,sk={210,230,240,250},src="t",st=1,tl={162}},
-    {ch=true,g=2467,i=7929,mats={{3860,12},{7067,1}},n={"Orc-Kriegsgamaschen","Orcish War Leggings"},pat={7994},s=9957,sk={230,225,235,245},src="i",st=1,tl={162}},
+    {ch=true,g=2467,i=7929,mats={{3860,12},{7067,1}},n={"Orc-Kriegsgamaschen","Orcish War Leggings"},pat={7994},s=9957,sk={205,225,235,245},src="i",st=1,tl={162}},
     {ch=true,g=2472,i=12408,mats={{12359,12},{11184,4}},n={"Thoriumarmschienen","Thorium Bracers"},pat={12684},rs={k="world",lv={51,60}},s=16644,sk={230,250,260,270},src="i",st=1,tl={162}},
     {ch=true,g=2466,i=12416,mats={{12359,10},{7077,2}},n={"Strahlender Gürtel","Radiant Belt"},pat={12685},rs={k="world",lv={50,60}},s=16645,sk={235,255,265,275},src="i",st=1,tl={162}},
     {g=2469,i=250543,mats={{3860,8},{6037,9},{3486,2},{7075,1}},n={"Glänzender Mithrilhelm","Shining Mithril Helm"},pat={0},s=1252292,sk={0,235,245,255},src="i",st=1,tl={162}},

@@ -19,7 +19,7 @@
 --   the read-back of a successful write of the empty set counts a nil as the empty choice confirmed (readBack).
 -- While clicks wait (R.Queue), a write runs or is younger than the window, no read (R.Pull, event, sync) touches
 -- what the panel shows.
--- In a group only the assigned role counts (UnitGroupRolesAssigned): it is shown, nothing is written and nothing is
+-- In a group only the assigned role is shown (UnitGroupRolesAssigned), nothing is written and nothing is
 -- read into the stored choice. Blizzard's own checkmarks are read again on LFG_LIST_ROLE_UPDATE and, with an active
 -- listing, when its view shows; whether SetRoles raises that event is a matter of the client (see R.DiagLine, which
 -- prints both sides). Its checkmarks can lag behind the game, and its code writes them back into the game when a
@@ -134,6 +134,26 @@ function R.Shown()
     return out, true
   end
   return stored(), false
+end
+
+-- The roles "matching groups" uses while grouped, nil alone (the stored choice is it then). The roles of the game's
+-- own selection (GetRoles, what Blizzard's list uses): the assigned group role is NONE in Classic Era, so it
+-- cannot be the source. Without them the assigned role, else the stored choice.
+function R.SeekRoles()
+  if not R.Grouped() then
+    return nil
+  end
+  local game = readGame()
+  if game then
+    return game
+  end
+  local role = R.GroupRole()
+  if role then
+    local out = { tank = false, healer = false, damage = false }
+    out[role] = true
+    return out
+  end
+  return stored()
 end
 
 -- nil or "blocked" (the game did not get the roles).

@@ -2,6 +2,11 @@
 -- rules (CatchRules) what is a catch and writes it through CatchStore. It never changes a game setting and
 -- never touches a protected frame, so a blocked call of the helper does not stop it. Everything it reads
 -- from the game goes through Game.lua.
+--
+-- It also keeps the session of the character: it starts with the first cast, is stored with every step (so it
+-- survives a reload), ends after R.IDLE seconds without a cast or catch, or when R.EndSession is called.
+-- Events: FG_FISHING_JOURNAL (the data changed) and FG_FISHING_CATCH(itemId, qty, zoneKey, when), one per
+-- confirmed catch item, when = server time.
 local _, fish = ...
 if not fish.FG then
   return
@@ -13,6 +18,9 @@ local Store, Rules = fish.CatchStore, fish.CatchRules
 local R = {}
 fish.Recorder = R
 
+-- Seconds without a cast or catch after which a session is over.
+R.IDLE = 900
+
 local EVENTS = {
   "UNIT_SPELLCAST_CHANNEL_START",
   "UNIT_SPELLCAST_CHANNEL_STOP",
@@ -22,7 +30,7 @@ local EVENTS = {
 }
 
 local db, journal, status, session, optionsOf
-local cast, castZone, channeling, stoppedAt
+local cast, castZone, channeling, stoppedAt, channelAt
 local pending = {}
 local frame
 local registered = {}
@@ -38,6 +46,41 @@ end
 
 local function changed()
   FG.Emit("FG_FISHING_JOURNAL")
+end
+
+-- Sessions -------------------------------------------------------------------------------------------------------
+
+-- The goal result of a session for the first goal of the character, nil without a goal.
+local function goalResult(key, live)
+  local goal = Store.Goals(journal, key)[1]
+  if not goal then
+    return nil
+  end
+  local options = optionsOf and optionsOf() or nil
+  return fish.GoalsLogic.Result(goal, live, fish.Price.Fn(options and options.valueSource), nil)
+end
+
+local function finish(key)
+  local live = Store.Current(journal, key)
+  return Store.EndSession(journal, key, live and goalResult(key, live))
+end
+
+-- The running session of the character; one that has been idle for too long is ended first. Starts a new one
+-- when `start` is given (the zone of the cast).
+local function running(when, start)
+  local key = game().Character().key
+  if not key then
+    return nil, nil
+  end
+  local live = Store.Current(journal, key)
+  if live and when - live.last > R.IDLE then
+    finish(key)
+    live = nil
+  end
+  if not live and start then
+    live = Store.StartSession(journal, key, start, when)
+  end
+  return live, key
 end
 
 -- Events ----------------------------------------------------------------------------------------------------------
@@ -117,15 +160,31 @@ local function onChannelStart(unit, spellId)
     return
   end
   newCast()
-  channeling, stoppedAt = true, nil
+  channeling, stoppedAt, channelAt = true, nil, g.Now()
   castZone = g.Zone()
-  Store.NoteCast(journal, g.Character(), castZone, g.Epoch())
+  local when = g.Epoch()
+  Store.NoteCast(journal, g.Character(), castZone, when)
+  local current = running(when, castZone)
+  if current then
+    Store.NoteSession(current, "cast", when)
+  end
   changed()
 end
 
 local function onChannelStop(unit)
   if unit == "player" and channeling then
-    channeling, stoppedAt = false, game().Now()
+    local g = game()
+    channeling, stoppedAt = false, g.Now()
+    local secs = channelAt and math.floor(stoppedAt - channelAt + 0.5) or 0
+    channelAt = nil
+    if secs > 0 then
+      local when = g.Epoch()
+      Store.NoteSecs(journal, g.Character(), castZone or g.Zone(), secs, when)
+      local current = running(when)
+      if current then
+        Store.NoteSession(current, "secs", when, secs)
+      end
+    end
   end
 end
 
@@ -142,6 +201,7 @@ local function onLoot()
   end
   local char, zone, when = g.Character(), castZone or g.Zone(), g.Epoch()
   local key = Store.ZoneKey(zone)
+  local current = running(when, zone)
   for _, got in ipairs(found) do
     local inItem, inZone = session:Add(got.item, key, got.qty)
     local name = g.ItemName(got.item)
@@ -156,9 +216,13 @@ local function onLoot()
       sessionZone = inZone,
       first = first,
     })
+    if current then
+      Store.NoteSession(current, "catch", when, got.qty, got.item)
+    end
     if not name then
       pending[got.item] = true
     end
+    FG.Emit("FG_FISHING_CATCH", got.item, got.qty, key, when)
   end
   R.Sync()
   changed()
@@ -197,6 +261,31 @@ function R.Journal()
   return journal
 end
 
+-- The running session of this character ({ start, last, zone, catches, casts, secs, items }), nil when none
+-- runs or the last step is older than R.IDLE. Read only, it never starts or ends one.
+function R.Session()
+  if status == "newer" or not journal then
+    return nil
+  end
+  local live = Store.Current(journal, game().Character().key)
+  if live and game().Epoch() - live.last > R.IDLE then
+    return nil
+  end
+  return live
+end
+
+-- Ends the running session now: it goes into the ring of finished sessions with the result of the first goal.
+-- Returns the finished session, nil when none ran or it had no cast.
+function R.EndSession()
+  if status == "newer" or not journal then
+    return nil
+  end
+  local key = game().Character().key
+  local done = key and finish(key)
+  changed()
+  return done
+end
+
 -- "fresh", "ok", "migrated" or "newer".
 function R.Status()
   return status
@@ -216,8 +305,12 @@ function R.Start(saved, options)
     db.journal = journal
   end
   session = Store.NewSession()
-  cast, castZone, channeling, stoppedAt = nil, nil, false, nil
+  cast, castZone, channeling, stoppedAt, channelAt = nil, nil, false, nil, nil
   pending = {}
+  if status ~= "newer" then
+    -- A session that was left idle before the reload or the logout ends now; a fresh one resumes.
+    running(game().Epoch())
+  end
   if not frame then
     frame = CreateFrame("Frame")
     frame:SetScript("OnEvent", function(_, event, ...)

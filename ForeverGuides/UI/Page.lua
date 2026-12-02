@@ -399,6 +399,7 @@ ns.ICONS = {
   chars = OWN_ICONS .. "chars.png",
   guild = STOCK .. "INV_Shirt_GuildTabard_01",
   contacts = OWN_ICONS .. "contacts.png",
+  messageplan = STOCK .. "INV_Letter_15",
   inspect = STOCK .. "INV_Misc_Spyglass_02",
   trainers = STOCK .. "INV_Misc_Book_11",
   weapons = STOCK .. "INV_Sword_04",

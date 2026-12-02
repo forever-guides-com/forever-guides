@@ -29,7 +29,7 @@ ns.AddLocale("enUS", {
   ["lfg.set.panel"] = "Offer filter panel",
   ["lfg.set.panelHint"] = "Panel and tab at the group finder.\nWith LFG Filter Forever (/lfgf) the filter stays off.",
   ["lfg.set.panelAuto"] = "Show panel on open",
-  ["lfg.set.panelAutoHint"] = "Opens with the group finder.\nX or tab closes it until the next opening.",
+  ["lfg.set.panelAutoHint"] = "Opens with the group finder.\nA choice by hand with the strip or the tab stays.",
   ["lfg.set.panelDock"] = "Dock panel to window",
   ["lfg.set.panelDockHint"] = "Moves Blizzard's tabs to the panel edge.\nOff: panel right of the tabs.",
 })
@@ -49,7 +49,7 @@ ns.AddLocale("deDE", {
   ["lfg.set.panel"] = "Filter-Panel anbieten",
   ["lfg.set.panelHint"] = "Panel und Reiter an der Gruppensuche.\nMit LFG Filter Forever (/lfgf) bleibt der Filter aus.",
   ["lfg.set.panelAuto"] = "Panel beim Öffnen anzeigen",
-  ["lfg.set.panelAutoHint"] = "Öffnet mit der Gruppensuche.\nX oder Reiter schließt es bis zum nächsten Öffnen.",
+  ["lfg.set.panelAutoHint"] = "Öffnet mit der Gruppensuche.\nDeine Wahl per Leiste oder Reiter bleibt erhalten.",
   ["lfg.set.panelDock"] = "Panel am Fenster andocken",
   ["lfg.set.panelDockHint"] = "Schiebt Blizzards Reiter an den Panelrand.\nAus: Panel rechts neben den Reitern.",
 })

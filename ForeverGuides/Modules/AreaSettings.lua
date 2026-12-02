@@ -456,7 +456,7 @@ ns.RegisterPage({
   group = "tools",
   title = "page.areas",
   icon = ns.ICONS.areas,
-  aliases = { "hudfenster", "hudwindow", "tracker", "bereiche", "bereich", "areas", "area", "fenster" },
+  aliases = { "hudfenster", "hudwindow", "tracker", "bereiche", "bereich", "areas", "area" },
   build = function(container)
     local view = ns.NewPageView(container)
     function view:Show()
