@@ -4,6 +4,12 @@ All notable changes to Forever Guides are documented in this file, and the forma
 
 Versions follow major.minor.patch.
 
+## [1.2.2] - 2026-12-04
+
+### Fixed
+
+- Professions: The details of the selected recipe show again next to the list, and in a narrow window a click opens the recipe.
+
 ## [1.2.1] - 2026-12-04
 
 ### Added
@@ -909,6 +915,7 @@ Versions follow major.minor.patch.
 - The addon makes no network connections. It only reads and writes game data and the saved variables of your account.
 - The gathering spots feature changes graphics settings of the game while it is on. You can switch it off at any time, and the original settings are restored.
 
+[1.2.2]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/forever-guides-com/forever-guides/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/forever-guides-com/forever-guides/compare/v1.1.0...v1.1.1

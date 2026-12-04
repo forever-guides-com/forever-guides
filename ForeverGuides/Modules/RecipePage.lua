@@ -1921,6 +1921,7 @@ local function build(container)
             state.slug, state.selected = ctx.slug, item.recipe.s
             Shop.SetRecipeView(state.slug, state.skill, state.selected)
             update()
+            P.split:SetSelected(item.recipe.s)
             P.split:ShowDetail(true)
           end
         end)
@@ -1950,7 +1951,10 @@ local function build(container)
   local split = K.MasterDetail(view.content, {
     list = left,
     detail = function(width)
-      return layoutDetail(detail, width)
+      -- The detail needs a real height: a zero-height frame inside the scroll child draws none of its widgets.
+      local h = math.max(1, layoutDetail(detail, width))
+      detail:SetHeight(h)
+      return h
     end,
   })
   detail = newDetail(split.content)

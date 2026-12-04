@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+### Fixed
+
+- Professions: The details of the selected recipe show again next to the list, and in a narrow window a click opens the recipe.
+
 ## 1.2.1
 
 ### Added
