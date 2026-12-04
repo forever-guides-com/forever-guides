@@ -32,14 +32,32 @@ local PROFESSION_ICON = {
   tailoring = "Trade_Tailoring",
 }
 local WIDE = 560
-local SPLIT_GAP = 14
-local MIN_ROWS = 8
 local SHARE_SIZE = 20
 local ORIGIN_SIZE = 14
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local ADD_H, ADD_QTY_W = 24, 60
 local FIN_QTY_W = 44 -- amount field of the "add finished item" button
 local SMALL_W = 160 -- the button of the small shopping list
+local SORT_W = 150
+local SPLIT_MIN = 300
+local LIST_SHARE = 0.52
+
+-- Profit column of a list row: money text, colour and a sign or word next to it.
+local function profitText(pr)
+  if not pr or pr.enchant then
+    return "", "textMuted"
+  end
+  if pr.profit == nil then
+    return "\226\128\147", "textMuted"
+  end
+  local mark = pr.confidence == "ok" and "" or " ~"
+  return ns.RecipeProfitLogic.Signed(pr.profit, { compact = true }) .. mark, pr.profit >= 0 and "statUp" or "statDown"
+end
+
+local function profitColumnWidth()
+  local size = Theme.fontSize("small")
+  return ns.CostLogic.Width(size, 1009900) + math.ceil(size * 2)
+end
 
 ns.AddLocale("enUS", {
   ["recipes.intro"] = "Recipe database per profession",
@@ -129,6 +147,31 @@ ns.AddLocale("enUS", {
   ["recipes.addedMats"] = "%s: %d materials added to the shopping list.",
   ["recipes.addFinishedTitle"] = "Add finished item to shopping list",
   ["recipes.card.details"] = "Details",
+  ["recipes.sort"] = "Sort by",
+  ["recipes.sort.skill"] = "Skill level",
+  ["recipes.sort.name"] = "Name",
+  ["recipes.sort.profit"] = "Profit",
+  ["recipes.sort.margin"] = "Margin",
+  ["recipes.card.profit"] = "Auction math",
+  ["recipes.profit.sell"] = "Sale",
+  ["recipes.profit.fee"] = "Auction fee",
+  ["recipes.profit.mats"] = "Materials",
+  ["recipes.profit.profit"] = "Profit",
+  ["recipes.profit.margin"] = "Margin",
+  ["recipes.profit.none"] = "No auction price",
+  ["recipes.profit.age"] = "%d d old",
+  ["recipes.profit.how.ah"] = "auction",
+  ["recipes.profit.how.vendor"] = "vendor",
+  ["recipes.profit.how.none"] = "no price",
+  ["recipes.profit.hint"] = "Lowest fresh auction price minus the fee. Materials at the cheaper of auction and vendor price. The deposit and materials you craft yourself are not included.",
+  ["recipes.profit.partial"] = "~ A material has no price, the cost is a lower bound.",
+  ["recipes.profit.stale"] = "~ A price is older than the age limit.",
+  ["recipes.profit.noSell"] = "The finished item has no fresh auction price, so no profit is shown.",
+  ["recipes.profit.vendorSell"] = "Vendor sell value: %s",
+  ["recipes.profit.enchant"] = "Enchantments are not sold, only the material cost is shown.",
+  ["recipes.tip.sell"] = "Auction price: %s",
+  ["recipes.tip.mats"] = "Materials: %s",
+  ["recipes.tip.profit"] = "Profit after fee: %s",
   ["recipes.kv.skill"] = "Skill",
   ["recipes.kv.use"] = "Use",
   ["recipes.kv.spec"] = "Specialization",
@@ -234,6 +277,31 @@ ns.AddLocale("deDE", {
   ["recipes.addedMats"] = "%s: %d Materialien zur Einkaufsliste hinzugefügt.",
   ["recipes.addFinishedTitle"] = "Fertiges Item zur Einkaufsliste hinzufügen",
   ["recipes.card.details"] = "Details",
+  ["recipes.sort"] = "Sortieren nach",
+  ["recipes.sort.skill"] = "Fertigkeitsstufe",
+  ["recipes.sort.name"] = "Name",
+  ["recipes.sort.profit"] = "Gewinn",
+  ["recipes.sort.margin"] = "Marge",
+  ["recipes.card.profit"] = "AH-Rechnung",
+  ["recipes.profit.sell"] = "Verkauf",
+  ["recipes.profit.fee"] = "AH-Gebühr",
+  ["recipes.profit.mats"] = "Material",
+  ["recipes.profit.profit"] = "Gewinn",
+  ["recipes.profit.margin"] = "Marge",
+  ["recipes.profit.none"] = "Kein Auktionspreis",
+  ["recipes.profit.age"] = "%d T. alt",
+  ["recipes.profit.how.ah"] = "AH",
+  ["recipes.profit.how.vendor"] = "Händler",
+  ["recipes.profit.how.none"] = "kein Preis",
+  ["recipes.profit.hint"] = "Niedrigster frischer AH-Preis abzüglich Gebühr. Material zum günstigeren von AH- und Händlerpreis. Die Auktionskaution und selbst hergestelltes Material sind nicht enthalten.",
+  ["recipes.profit.partial"] = "~ Für ein Material gibt es keinen Preis, die Kosten sind eine Untergrenze.",
+  ["recipes.profit.stale"] = "~ Ein Preis ist älter als die Altersgrenze.",
+  ["recipes.profit.noSell"] = "Für den fertigen Gegenstand gibt es keinen frischen AH-Preis, daher wird kein Gewinn angezeigt.",
+  ["recipes.profit.vendorSell"] = "Händler-Verkaufswert: %s",
+  ["recipes.profit.enchant"] = "Verzauberungen werden nicht verkauft, angezeigt werden nur die Materialkosten.",
+  ["recipes.tip.sell"] = "AH-Preis: %s",
+  ["recipes.tip.mats"] = "Material: %s",
+  ["recipes.tip.profit"] = "Gewinn nach Gebühr: %s",
   ["recipes.kv.skill"] = "Skill",
   ["recipes.kv.use"] = "Benutzen",
   ["recipes.kv.spec"] = "Spezialisierung",
@@ -534,7 +602,7 @@ local function madeEntry(r)
   return { id = r.i, de = type(r.n) == "table" and r.n[1] or nil, en = type(r.n) == "table" and r.n[2] or nil }
 end
 
-local layoutDetails, layoutReagents
+local layoutDetails, layoutReagents, layoutProfit
 
 local function newDetail(parent)
   local d = CreateFrame("Frame", nil, parent)
@@ -557,7 +625,7 @@ local function newDetail(parent)
   d.nameButton = CreateFrame("Button", nil, d)
   d.nameButton:SetScript("OnEnter", function(self)
     if d.recipe then
-      P.ShowTooltip(self, d.recipe, d.skill)
+      P.ShowTooltip(self, d.recipe, d.skill, d.profit)
     end
   end)
   d.nameButton:SetScript("OnLeave", ns.HideTooltip)
@@ -595,6 +663,16 @@ local function newDetail(parent)
     end,
   })
   d.crafts = W.Text(d.reagentCard.body, { role = "ui", color = "textSecondary", wrap = true })
+  -- AUCTION MATH card: sale, fee, materials, profit and margin, the price of every reagent and the caveats.
+  d.profitCard = K.SectionCard(d, {
+    key = "recipes.card.profit",
+    body = function(width)
+      return layoutProfit(d, width)
+    end,
+  })
+  d.profitKv = K.KeyValue(d.profitCard.body, {})
+  d.profitLines = W.Text(d.profitCard.body, { role = "small", color = "textSecondary", wrap = true })
+  d.profitHint = W.Text(d.profitCard.body, { role = "micro", color = "textMuted", wrap = true })
   -- The item picked by a click (a reagent, a recipe item or the item the recipe makes) and the bar that
   -- adds it to the shopping list.
   d.addHint = W.Text(d, { key = "recipes.addHint", role = "micro", color = "textMuted", wrap = true })
@@ -752,6 +830,8 @@ local function paintDetail(d, r, ctx)
   for _, w in ipairs({ d.hero, d.nameButton, d.detailsCard, d.reagentCard, d.hint }) do
     w:SetShown(r ~= nil)
   end
+  d.profit = r and ctx.profit or nil
+  d.profitCard:SetShown(d.profit ~= nil)
   -- Only a recipe that makes an item can be bought finished (spell-only recipes make none).
   d.finished:SetShown(r ~= nil and r.i ~= nil)
   d.layout = { used = 0, reagents = {}, patterns = {} }
@@ -843,6 +923,9 @@ local function paintDetail(d, r, ctx)
   end
   d.reagentCard:SetShown(#reagents > 0)
   d.reagentCard:SetSub(L["recipes.haveNeed"])
+  if d.profit then
+    P.PaintProfit(d, d.profit, items)
+  end
   for i = used + 1, #d.lines do
     d.lines[i]:Hide()
   end
@@ -906,6 +989,85 @@ function layoutReagents(d, width)
   return y
 end
 
+-- Fills the AUCTION MATH card from a RecipeProfitLogic.Profit result.
+function P.PaintProfit(d, pr, items)
+  local CL = ns.CostLogic
+  local function money(c)
+    return CL.Format(c) or "0"
+  end
+  local rows = {}
+  local mark = pr.confidence == "ok" and "" or " ~"
+  if not pr.enchant then
+    if pr.sell then
+      local text = pr.yield > 1 and string.format("%d x %s = %s", pr.yield, money(pr.sellUnit), money(pr.sell))
+        or money(pr.sell)
+      if pr.sellAge then
+        text = text .. " (" .. string.format(L["recipes.profit.age"], pr.sellAge) .. ")"
+      end
+      rows[#rows + 1] = { key = "recipes.profit.sell", value = text }
+      rows[#rows + 1] = { key = "recipes.profit.fee", value = "-" .. money(pr.fee) }
+    else
+      rows[#rows + 1] = { key = "recipes.profit.sell", value = L["recipes.profit.none"], color = "textMuted" }
+    end
+  end
+  rows[#rows + 1] = { key = "recipes.profit.mats", value = money(pr.mats) .. (pr.missing > 0 and " ~" or "") }
+  if pr.profit ~= nil then
+    rows[#rows + 1] = {
+      key = "recipes.profit.profit",
+      value = ns.RecipeProfitLogic.Signed(pr.profit) .. mark,
+      color = pr.profit >= 0 and "statUp" or "statDown",
+    }
+    if pr.margin then
+      rows[#rows + 1] = {
+        key = "recipes.profit.margin",
+        value = string.format("%+d%%", math.floor(pr.margin * 100 + 0.5)) .. mark,
+        color = pr.margin >= 0 and "statUp" or "statDown",
+      }
+    end
+  end
+  d.profitKv:SetRows(rows)
+  local lines = {}
+  for _, l in ipairs(pr.lines) do
+    local info = items[l.id] or {}
+    local name = ns.ItemInfo.name(l.id, { de = info.de, en = info.en }, string.format(L["recipes.item"], l.id))
+    local how = L["recipes.profit.how." .. l.how]
+    if l.unit then
+      lines[#lines + 1] = string.format("%s: %d x %s = %s (%s)", name, l.qty, money(l.unit), money(l.total), how)
+    else
+      lines[#lines + 1] = string.format("%s: %d x (%s)", name, l.qty, how)
+    end
+  end
+  d.profitLines:SetText(table.concat(lines, "\n"))
+  local hint = { pr.enchant and L["recipes.profit.enchant"] or L["recipes.profit.hint"] }
+  if not pr.enchant and not pr.sell then
+    hint[#hint + 1] = L["recipes.profit.noSell"]
+    if pr.vendorSell then
+      hint[#hint + 1] = string.format(L["recipes.profit.vendorSell"], money(pr.vendorSell))
+    end
+  end
+  if pr.confidence == "partial" then
+    hint[#hint + 1] = L["recipes.profit.partial"]
+  elseif pr.confidence == "stale" then
+    hint[#hint + 1] = L["recipes.profit.stale"]
+  end
+  d.profitHint:SetText(table.concat(hint, " "))
+end
+
+-- Body of the AUCTION MATH card.
+function layoutProfit(d, width)
+  d.profitKv:ClearAllPoints()
+  d.profitKv:SetPoint("TOPLEFT", d.profitCard.body, "TOPLEFT", 0, 0)
+  local y = d.profitKv:fgLayout(width)
+  local linesH = W.FitLabel(d.profitLines, width)
+  d.profitLines:ClearAllPoints()
+  d.profitLines:SetPoint("TOPLEFT", d.profitCard.body, "TOPLEFT", 0, -(y + 8))
+  y = y + 8 + linesH
+  local hintH = W.FitLabel(d.profitHint, width)
+  d.profitHint:ClearAllPoints()
+  d.profitHint:SetPoint("TOPLEFT", d.profitCard.body, "TOPLEFT", 0, -(y + 8))
+  return y + 8 + hintH
+end
+
 -- Places the detail widgets from the top and returns the height; the wrapped texts get their width
 -- before their height is read.
 local function layoutDetail(d, width)
@@ -941,6 +1103,11 @@ local function layoutDetail(d, width)
     d.reagentCard:ClearAllPoints()
     d.reagentCard:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
     y = y + d.reagentCard:fgLayout(width) + gap
+  end
+  if d.profitCard:IsShown() then
+    d.profitCard:ClearAllPoints()
+    d.profitCard:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+    y = y + d.profitCard:fgLayout(width) + gap
   end
   if d.add:IsShown() then
     d.add:ClearAllPoints()
@@ -1200,7 +1367,7 @@ function P.ShowSourceTooltip(owner, r)
 end
 
 -- Tooltip of a recipe: the item (else the spell) tooltip, then who knows it and what changed.
-function P.ShowTooltip(owner, r, skill)
+function P.ShowTooltip(owner, r, skill, pr)
   local lines = {}
   if skill then
     -- The difficulty in words next to its color.
@@ -1224,6 +1391,24 @@ function P.ShowTooltip(owner, r, skill)
   end
   if r.rm then
     lines[#lines + 1] = { text = L["recipes.removedNote"], color = "warning" }
+  end
+  if pr then
+    local function money(c)
+      return ns.CostLogic.Format(c) or "0"
+    end
+    if pr.sell then
+      lines[#lines + 1] = { text = string.format(L["recipes.tip.sell"], money(pr.sell)), color = "textSecondary" }
+    end
+    if pr.mats > 0 then
+      lines[#lines + 1] = { text = string.format(L["recipes.tip.mats"], money(pr.mats)), color = "textSecondary" }
+    end
+    if pr.profit ~= nil then
+      lines[#lines + 1] = {
+        text = string.format(L["recipes.tip.profit"], ns.RecipeProfitLogic.Signed(pr.profit))
+          .. (pr.confidence == "ok" and "" or " ~"),
+        color = pr.profit >= 0 and "statUp" or "statDown",
+      }
+    end
   end
   W.Tooltip.Show(owner, {
     link = r.i and ("item:" .. r.i) or nil,
@@ -1321,9 +1506,13 @@ local function newRow(parent)
   row.changed:SetWidth(10)
   row.arrow = W.Glyph(row, "chevron-right", 12, "textSecondary")
   row.icon = K.IconFrame(row, { size = Theme.size.iconFrame.sm })
+  -- Crafting profit at auction prices, right aligned in a column of fixed width.
+  row.profit = W.Text(row, { role = "small", justify = "RIGHT" })
+  row.profit:SetPoint("RIGHT", row.changed, "LEFT", -4, 0)
+  row.profit:SetWidth(profitColumnWidth())
   row.origin = CreateFrame("Button", nil, row)
   row.origin:SetSize(ORIGIN_SIZE, ORIGIN_SIZE)
-  row.origin:SetPoint("RIGHT", row.changed, "LEFT", -4, 0)
+  row.origin:SetPoint("RIGHT", row.profit, "LEFT", -4, 0)
   row.origin.tex = row.origin:CreateTexture(nil, "ARTWORK")
   row.origin.tex:SetAllPoints()
   row.origin:SetScript("OnEnter", function(self)
@@ -1340,7 +1529,7 @@ local function newRow(parent)
   end)
   row.origin:Hide()
   row.title = W.Text(row, { role = "ui" })
-  row.title:SetPoint("RIGHT", row.changed, "LEFT", -6, 0)
+  row.title:SetPoint("RIGHT", row.profit, "LEFT", -6, 0)
   row.hover = false
   function row:paint()
     local head = self.item and self.item.kind == "head"
@@ -1359,7 +1548,7 @@ local function newRow(parent)
     self.hover = true
     self:paint()
     if self.recipe then
-      P.ShowTooltip(self, self.recipe, self.skill)
+      P.ShowTooltip(self, self.recipe, self.skill, self.profitResult)
     end
   end)
   row:SetScript("OnLeave", function(self)
@@ -1395,7 +1584,9 @@ local function bindRow(row, item, ctx)
   local isHead = item.kind == "head"
   row.recipe = not isHead and item.recipe or nil
   row.selected = row.recipe ~= nil and row.recipe.s == ctx.selected
-  row.share:SetTarget(not isHead and ctx.slug and item.recipe.s and ("professions/" .. ctx.slug .. "/" .. item.recipe.s) or nil)
+  row.share:SetTarget(
+    not isHead and ctx.slug and item.recipe.s and ("professions/" .. ctx.slug .. "/" .. item.recipe.s) or nil
+  )
   row.arrow:SetShown(isHead)
   row.icon:SetShown(not isHead)
   row.bar:SetShown(not isHead)
@@ -1406,7 +1597,9 @@ local function bindRow(row, item, ctx)
   row.check:ClearAllPoints()
   row.check:SetPoint("RIGHT", isHead and row.dot or row.level, "LEFT", -6, 0)
   row.title:ClearAllPoints()
-  row.title:SetPoint("RIGHT", row.changed, "LEFT", -6, 0)
+  row.title:SetPoint("RIGHT", row.profit, "LEFT", -6, 0)
+  row.profit:SetShown(not isHead)
+  row.profitResult = nil
   if isHead then
     row.arrow:ClearAllPoints()
     row.arrow:SetPoint("LEFT", indent, 0)
@@ -1437,6 +1630,10 @@ local function bindRow(row, item, ctx)
       row.title:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
       row.title:SetPoint("RIGHT", row.origin, "LEFT", -4, 0)
     end
+    row.profitResult = ctx.profits and ctx.profits[r]
+    local pText, pColor = profitText(row.profitResult)
+    row.profit:SetText(pText)
+    W.SetColor(row.profit, pColor)
     row.title:SetText(R.Name(r, lang()))
     W.SetColor(row.title, r.rm and "textMuted" or bandColor(band))
     local level = R.Level(r)
@@ -1478,7 +1675,8 @@ local function build(container)
   }
   -- What refresh() worked out for the shown profession; update() reuses it while the user filters.
   local ctx = { slug = Route.SLUGS[1], skill = 1, known = {} }
-  local refresh, update
+  local profitRev = 0
+  local refresh, update, computeProfits
 
   ns.AddIntro(view, "recipes.intro")
 
@@ -1558,6 +1756,24 @@ local function build(container)
   })
   source:SetWidth(SOURCE_W)
 
+  local sortOptions = {}
+  for _, v in ipairs(ns.RecipeProfitLogic.SORTS) do
+    sortOptions[#sortOptions + 1] = { value = v, key = "recipes.sort." .. v }
+  end
+  local sortBy = W.Dropdown(controls, {
+    key = "recipes.sort",
+    width = SORT_W,
+    options = sortOptions,
+    get = function()
+      return Shop.Option("recipeSort")
+    end,
+    set = function(v)
+      Shop.SetOption("recipeSort", v)
+      update()
+    end,
+  })
+  sortBy:SetWidth(SORT_W)
+
   local function toggle(field)
     local t = W.Toggle(controls, {
       key = "recipes." .. field,
@@ -1580,7 +1796,6 @@ local function build(container)
     unknown = toggle("unknown"),
     removed = toggle("removed"),
   }
-  local toggles = { by.changed, by.learnable, by.unknown, by.removed }
 
   local skillBox = CreateFrame("Frame", nil, controls)
   skillBox:SetSize(SKILL_W, 42 + 6 + STRIP_H + 4)
@@ -1640,7 +1855,9 @@ local function build(container)
   profShare.button = ns.PageShare.Button(profShare, {})
   profShare.button:SetPoint("TOPLEFT", 0, -18)
 
-  local groups = { { professions, profShare, search, source, shop, small }, toggles, { skillBox } }
+  -- Filters and the skill slider share a flow so the header stays low.
+  local flow = { by.changed, by.learnable, by.unknown, by.removed, skillBox }
+  local groups = { { professions, profShare, search, source, sortBy, shop, small }, flow }
   function controls:fgGridLayout(width)
     skillBox:SetWidth(math.min(SKILL_W, width))
     local y = 0
@@ -1679,9 +1896,10 @@ local function build(container)
   local summary = ns.AddParagraph(view, nil, { role = "ui", color = "textSecondary", gap = Theme.space.sm })
 
   -- List and detail -------------------------------------------------------------------------------------
-  local split = CreateFrame("Frame", nil, view.content)
+  -- The head above stays fixed: the split takes the rest of the view, only the list and the detail scroll.
+  local left = CreateFrame("Frame", nil, view.content)
   local rowH = K.scaledHeight(26)
-  local list = W.ScrollList(split, {
+  local list = W.ScrollList(left, {
     rowHeight = rowH,
     createRow = function(parent)
       local row = newRow(parent)
@@ -1703,6 +1921,7 @@ local function build(container)
             state.slug, state.selected = ctx.slug, item.recipe.s
             Shop.SetRecipeView(state.slug, state.skill, state.selected)
             update()
+            P.split:ShowDetail(true)
           end
         end)
       )
@@ -1715,72 +1934,67 @@ local function build(container)
         known = ctx.known,
         altKnown = ctx.altKnown,
         selected = state.selected,
+        profits = ctx.profits,
       })
     end,
   })
   -- Under the list: what the known dots and the difficulty colors mean, in words.
-  local legend = K.StatusLegend(split, {
+  local legend = K.StatusLegend(left, {
     states = {
       { state = "ok", key = "recipes.legend.known" },
       { state = "info", key = "recipes.legend.alt" },
     },
   })
-  local bandLegend = W.Text(split, { role = "small", color = "textSecondary", wrap = true })
-  local detail = newDetail(split)
+  local bandLegend = W.Text(left, { role = "small", color = "textSecondary", wrap = true })
+  local detail
+  local split = K.MasterDetail(view.content, {
+    list = left,
+    detail = function(width)
+      return layoutDetail(detail, width)
+    end,
+  })
+  detail = newDetail(split.content)
+  detail:SetPoint("TOPLEFT", split.content, "TOPLEFT", 0, 0)
   detail.relayout = function()
     view:Layout()
   end
   paintDetail(detail, nil, ctx)
 
-  local function listHeight()
-    local y = s.pad
-    for _, entry in ipairs(s.items) do
-      if entry.item == split then
-        break
-      end
-      if entry.item:IsShown() then
-        y = y + entry.item:GetHeight() + (entry.opts.gap or 10)
-      end
-    end
-    local free = view.area:GetHeight() - y - s.pad
-    return math.max(rowH * MIN_ROWS, math.floor(free))
-  end
-
-  -- Legend rows below the list; returns their height (with the gap above).
-  local function layoutLegend(width)
+  -- List, then the legend rows below it, in the pane the shell gives the left side.
+  local function layoutLeft(width, height)
     local gap = Theme.space.sm
-    local h = legend:fgGridLayout(width)
-    legend:ClearAllPoints()
+    local legendH = legend:fgGridLayout(width)
     local bandH = W.FitLabel(bandLegend, width)
-    bandLegend:ClearAllPoints()
-    return h, bandH, gap
-  end
-
-  function split:fgGridLayout(width)
-    local wide = width >= WIDE
-    local leftW = wide and math.floor(width * 0.52) or width
-    local legendH, bandH, gap = layoutLegend(leftW)
-    local listH = math.max(rowH * MIN_ROWS, listHeight() - legendH - bandH - 2 * gap)
+    local listH = math.max(rowH * 3, height - legendH - bandH - 2 * gap)
     list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-    list:SetSize(leftW, listH)
-    legend:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(listH + gap))
-    bandLegend:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(listH + gap + legendH + gap))
-    local leftH = listH + gap + legendH + gap + bandH
-    detail:ClearAllPoints()
-    local total
-    if wide then
-      detail:SetPoint("TOPLEFT", self, "TOPLEFT", leftW + SPLIT_GAP, 0)
-      total = math.max(leftH, layoutDetail(detail, width - leftW - SPLIT_GAP))
-    else
-      detail:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(leftH + SPLIT_GAP))
-      total = leftH + SPLIT_GAP + layoutDetail(detail, width)
-    end
-    detail:SetHeight(total)
-    self:SetHeight(total)
-    return total
+    list:SetPoint("TOPLEFT", left, "TOPLEFT", 0, 0)
+    list:SetSize(width, listH)
+    legend:ClearAllPoints()
+    legend:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -(listH + gap))
+    bandLegend:ClearAllPoints()
+    bandLegend:SetPoint("TOPLEFT", left, "TOPLEFT", 0, -(listH + gap + legendH + gap))
   end
-  s:Add(split, { gap = Theme.space.md })
+  local baseLayout = split.fgGridLayout
+  function split:fgGridLayout(width, room)
+    if room and room.viewHeight then
+      local free = math.floor(room.viewHeight - room.top - room.pad)
+      room = {
+        top = room.top,
+        viewHeight = room.viewHeight,
+        pad = room.pad,
+        gap = room.gap,
+        fill = {
+          height = math.max(K.scaledHeight(SPLIT_MIN), free),
+          mode = width < WIDE and "narrow" or "wide",
+          listW = math.floor(width * LIST_SHARE),
+        },
+      }
+    end
+    local h = baseLayout(self, width, room)
+    layoutLeft(left:GetWidth(), left:GetHeight())
+    return h
+  end
+  s:Add(split, { gap = 0 })
 
   -- Refresh ------------------------------------------------------------------------------------------------
 
@@ -1796,6 +2010,27 @@ local function build(container)
     for _, slug in ipairs(Route.SLUGS) do
       if not mine[slug] then
         options[#options + 1] = { value = slug, text = Route.Name(slug) }
+      end
+    end
+  end
+
+  -- Profit of every recipe of the shown profession, once per profession and price update (never per
+  -- keystroke). A failing price source leaves the column empty.
+  function computeProfits()
+    local key = ctx.slug .. ":" .. profitRev
+    if ctx.profitKey == key and ctx.profitFirst == ctx.list[1] and ctx.profits then
+      return
+    end
+    ctx.profitKey, ctx.profitFirst, ctx.profits = key, ctx.list[1], {}
+    local plan = ns.ProfessionPlan
+    local ok, env = pcall(plan and plan.ProfitEnv or function() end)
+    if not (ok and env) then
+      return
+    end
+    for _, r in ipairs(ctx.list) do
+      local good, result = pcall(ns.RecipeProfitLogic.Profit, r, env)
+      if good then
+        ctx.profits[r] = result
       end
     end
   end
@@ -1817,13 +2052,16 @@ local function build(container)
       known = ctx.known,
       removed = state.removed,
     })
-    local rows = R.Rows(ctx.data, filtered, {
+    local mode = Shop.Option("recipeSort")
+    local flat = mode == "profit" or mode == "margin"
+    local rows = R.Rows(ctx.data, mode == "skill" and filtered or R.SortBy(filtered, mode, lang(), ctx.profits), {
       lang = lang(),
       skill = ctx.skill,
       collapsed = state.collapsed,
       forceOpen = state.query ~= "",
       otherName = L["recipes.other"],
       presorted = true,
+      flat = flat,
     })
     list:SetData(rows)
     local words = {}
@@ -1834,11 +2072,17 @@ local function build(container)
     summary:SetText(string.format(L["recipes.count"], #filtered, #ctx.list))
     local current = ctx.byId[state.selected]
     strip:Paint(current and current.sk or nil, ctx.max, ctx.skill)
-    paintDetail(
-      detail,
-      current,
-      { data = ctx.data, skill = ctx.skill, stock = current and stock() or {}, slug = ctx.slug }
-    )
+    paintDetail(detail, current, {
+      data = ctx.data,
+      skill = ctx.skill,
+      stock = current and stock() or {},
+      slug = ctx.slug,
+      profit = current and ctx.profits and ctx.profits[current] or nil,
+    })
+    if split.selected ~= current then
+      split.selected = current
+      split.scroll:ScrollTo(0)
+    end
     view:Layout()
   end
 
@@ -1882,6 +2126,7 @@ local function build(container)
     for _, r in ipairs(ctx.list) do
       ctx.byId[r.s] = r
     end
+    computeProfits()
     ctx.max = math.min(R.MaxSkill(ctx.list), R.MAX_SKILL)
     local knownCount = 0
     for _, r in ipairs(ctx.list) do
@@ -1924,12 +2169,17 @@ local function build(container)
       end
       search.edit.edit:SetText(state.query)
       source.Refresh()
+      sortBy.Refresh()
       for _, t in pairs(by) do
         t.Refresh()
       end
       update()
+      if found then
+        split:ShowDetail(true)
+      end
       return
     end
+    sortBy.Refresh()
     refresh()
   end
   local function whenVisible()
@@ -1940,17 +2190,27 @@ local function build(container)
   ns.On("FG_RECIPES_CHANGED", whenVisible)
   ns.On("FG_ROSTER_CHANGED", whenVisible)
   ns.On("FG_UI_REFRESHED", whenVisible)
+  ns.On("FG_PRICES_UPDATED", function()
+    profitRev = profitRev + 1
+    ns.Debounce("recipes-prices", 0.5, function()
+      if container:IsVisible() and ctx.data then
+        computeProfits()
+        update()
+      end
+    end)
+  end)
   ns.On("SKILL_LINES_CHANGED", function()
     ns.Debounce("recipes-skill", 0.5, whenVisible)
   end)
   ns.On("GET_ITEM_INFO_RECEIVED", function()
     ns.Debounce("recipes-items", 0.5, whenVisible)
   end)
-  P.view, P.options, P.state, P.list, P.detail = view, options, state, list, detail
+  P.view, P.options, P.state, P.list, P.detail, P.split = view, options, state, list, detail, split
   P.controls = {
     professions = professions,
     search = search,
     source = source,
+    sort = sortBy,
     small = small.button,
     toggles = by,
     slider = slider,

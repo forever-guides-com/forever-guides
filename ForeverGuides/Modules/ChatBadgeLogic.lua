@@ -1,5 +1,5 @@
 -- Rules of the chat badge (ChatBadge.lua): which chat lines get the badge, where it is set and the sizes.
--- The text of a message is never touched: the badge goes in front of the player link of the sender, once.
+-- The text of a message is never touched: the badge goes in front of the message text, once.
 -- No game calls here. A secret value (Retail 12) is handed back as nothing, so the line stays as it is.
 local _, ns = ...
 
@@ -19,7 +19,9 @@ CBL.DEFAULT_CHANNELS = {
   channel = true,
 }
 
--- Third field of the player link (the chat group the game wrote) to the group of the settings.
+-- Chat events (without the CHAT_MSG_ prefix) to the group of the settings. Emotes are left out: their text is the
+-- verb that follows the name, a logo in front of it would sit in the middle of the line. System events are never
+-- listed (the game's own filter list for them is protected in battlegrounds).
 local GROUP_OF = {
   GUILD = "guild",
   OFFICER = "guild",
@@ -35,19 +37,36 @@ local GROUP_OF = {
   WHISPER_INFORM = "whisper",
   SAY = "say",
   YELL = "say",
-  EMOTE = "say",
-  TEXT_EMOTE = "say",
   CHANNEL = "channel",
   COMMUNITIES_CHANNEL = "channel",
 }
+-- The same events in a fixed order, for registering the filter.
+CBL.EVENTS = {
+  "GUILD",
+  "OFFICER",
+  "PARTY",
+  "PARTY_LEADER",
+  "PARTY_GUIDE",
+  "RAID",
+  "RAID_LEADER",
+  "RAID_WARNING",
+  "INSTANCE_CHAT",
+  "INSTANCE_CHAT_LEADER",
+  "WHISPER",
+  "WHISPER_INFORM",
+  "SAY",
+  "YELL",
+  "CHANNEL",
+  "COMMUNITIES_CHANNEL",
+}
 
--- Spellings that mark a line that already carries a badge: texture path of BadgeAssets, text tag, and the
--- guild and community logos (texture folder, hover link).
+-- Starts of a text that already carries a badge (the hover link of the logos, the texture folder, the text tag).
+-- Only the start counts: the badge is always put in front, so a message that mentions one of them later is
+-- still badged.
 local MARKS = {
-  "AddOns\\ForeverGuides\\Media\\Badge",
-  "AddOns\\ForeverGuides\\Media\\Crests",
   "|Haddon:ForeverGuides:crest:",
-  "[FG]",
+  "|TInterface\\AddOns\\ForeverGuides\\Media\\",
+  "|cff6cc4ff[FG]|r",
 }
 
 CBL.MIN_HEIGHT = 10
@@ -99,71 +118,50 @@ end
 
 -- Lines -----------------------------------------------------------------------------------------------
 
--- The first player link of a line: { at, name, group } (at: where the link starts, group: the chat group of
--- the settings or nil for a link of a system line, a loot line and the like), nil without a link.
-function CBL.Parse(text)
-  if type(text) ~= "string" then
+-- Group of the settings for a chat event ("CHAT_MSG_PARTY"), nil for every event the badge does not cover.
+function CBL.GroupOf(event)
+  if type(event) ~= "string" then
     return nil
   end
-  local at, _, data = text:find("|Hplayer:([^|]*)|h")
-  if not at then
-    return nil
-  end
-  local fields, n = {}, 0
-  for field in (data .. ":"):gmatch("([^:]*):") do
-    n = n + 1
-    fields[n] = field
-  end
-  if fields[1] == "" then
-    return nil
-  end
-  return { at = at, name = fields[1], group = GROUP_OF[(fields[3] or ""):upper()] }
+  return GROUP_OF[event:match("^CHAT_MSG_(.+)$") or ""]
 end
 
--- True when the text before the link already shows a badge.
-function CBL.HasBadge(before)
+-- True when the text starts with a badge.
+function CBL.HasBadge(text)
   for _, mark in ipairs(MARKS) do
-    if before:find(mark, 1, true) then
+    if text:sub(1, #mark) == mark then
       return true
     end
   end
   return false
 end
 
--- Where the badge goes: in front of a color start that directly precedes the link, so the color of the
--- name stays whole.
-local function insertAt(text, at)
-  if at > 10 and text:sub(at - 10, at - 1):find("^|c%x%x%x%x%x%x%x%x$") then
-    return at - 10
-  end
-  return at
-end
-
--- The line with the badge set in, nil when nothing changes. opts: safe(value) (the value or nil when it is
--- secret), channels (settings table), badge(name, group) (badge markup or "" for this player). On nil the second
--- result says why ("no link", "no group" for a link of a system line, "channel off", "has badge", "no logo") and
--- the third is the parsed link (name, group) when there was one.
-function CBL.Rewrite(text, opts)
+-- The message text with the badge in front, nil when nothing changes. opts: safe(value) (the value or nil when it
+-- is secret), channels (settings table), badge(name, group) (badge markup or "" for this player). On nil the second
+-- result says why ("no text", "no group" for an event the badge does not cover, "channel off", "has badge",
+-- "no logo") and the third is { name, group } when the line got that far.
+function CBL.Rewrite(text, author, event, opts)
   if opts.safe then
-    text = opts.safe(text)
+    text, author = opts.safe(text), opts.safe(author)
   end
-  local info = CBL.Parse(text)
-  if not info then
-    return nil, "no link"
-  elseif not info.group then
-    return nil, "no group", info
-  elseif not CBL.ChannelOn(opts.channels, info.group) then
+  if type(text) ~= "string" or type(author) ~= "string" or author == "" then
+    return nil, "no text"
+  end
+  local group = CBL.GroupOf(event)
+  if not group then
+    return nil, "no group"
+  end
+  local info = { name = author, group = group }
+  if not CBL.ChannelOn(opts.channels, group) then
     return nil, "channel off", info
-  end
-  local at = insertAt(text, info.at)
-  if CBL.HasBadge(text:sub(1, at - 1)) then
+  elseif CBL.HasBadge(text) then
     return nil, "has badge", info
   end
-  local badge = opts.badge(info.name, info.group)
+  local badge = opts.badge(author, group)
   if type(badge) ~= "string" or badge == "" then
     return nil, "no logo", info
   end
-  return text:sub(1, at - 1) .. badge .. " " .. text:sub(at)
+  return badge .. " " .. text
 end
 
 -- The chat groups of the settings that are switched off, in the order of the settings page.
@@ -188,8 +186,7 @@ end
 -- switch settings.chatBadge) and listening (the receive consent of the presence mark): receiving with the switch
 -- off is the one state that has to say so, the add-on logo is read and never shown. localState ("unread" while the
 -- guild roster was not read yet, "noGuild" when the game names no guild, nil otherwise), channelsOff (the chat
--- groups of the settings that are switched off) and skins (chat add-ons that draw the chat in a window of their
--- own) add lines.
+-- groups of the settings that are switched off) add lines.
 function CBL.Status(facts)
   if facts.off then
     return { { "off" } }
@@ -229,9 +226,6 @@ function CBL.Status(facts)
   end
   if #(facts.channelsOff or {}) > 0 then
     out[#out + 1] = { "channelsOff", table.concat(facts.channelsOff, ",") }
-  end
-  if #(facts.skins or {}) > 0 then
-    out[#out + 1] = { "skin", table.concat(facts.skins, ", ") }
   end
   return out
 end

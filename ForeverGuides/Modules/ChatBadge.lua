@@ -1,18 +1,19 @@
--- Chat badge: the add-on logo in front of the name of players who want to be recognized (Presence), then the
+-- Chat badge: the add-on logo in front of the message of players who want to be recognized (Presence), then the
 -- guild and community logos they chose to show (CrestMark), set into the chat line when it is shown. Only the
 -- local display changes, nothing is sent and the text of a message is never touched. Everything is opt-in:
 --   add-on logo:      settings.chatBadge on AND the receive consent of "presenceMark" for the group or the guild
 --   guild/community:  settings.chatCrestCount > 0 AND (the receive consent of "crestMark" for the group or the guild
 --                     OR settings.crestLocal, the local recognition that receives nothing, see CrestLocal)
--- Each part works without the other. Without either the hook passes every line through unchanged and nothing
+-- Each part works without the other. Without either the filter passes every line through unchanged and nothing
 -- reads a register.
--- Where: the AddMessage of the chat windows. The event filters of the game can only change the sender or
--- the text, and the name sits inside the player link there, so a filter would break the link.
--- A chat add-on that draws the chat in a window of its own through hooksecurefunc (CB.SKINS) gets the line the
--- game wrote, so the wrapper has to be the outermost one: it wraps again when such an add-on hooked in after it.
--- Safety: the wrapper never raises, a secret line goes through as it is, and three errors switch the
--- badge off. A line that carries a badge is not changed again, so other chat add-ons may wrap the same
--- function before or after this one.
+-- Where: a chat message event filter on the player chat events (CBL.EVENTS), never on CHAT_MSG_SYSTEM. A filter
+-- only gets the message text and the sender, so the logo sits at the start of the text. Nothing is ever written
+-- onto a chat window: replacing AddMessage taints the field for good, and the game's own battleground join
+-- code reads it.
+-- Order: registered at PLAYER_ENTERING_WORLD, after the filters that rewrite the text (ChatUrl, NoteLink,
+-- ChatLabel, ChatNameColor register at load or PLAYER_LOGIN), so those still see the text as the game wrote it.
+-- Safety: the filter never raises, a secret line goes through as it is, and three errors switch the badge off.
+-- A line that carries a badge is not changed again.
 local _, ns = ...
 local CBL, PL, PN, Consent, Store = ns.ChatBadgeLogic, ns.PresenceLogic, ns.PlayerName, ns.Consent, ns.Store
 local CRL = ns.CrestLogic
@@ -24,32 +25,19 @@ CB.FN = "presenceMark"
 CB.MAX_ERRORS = 3
 -- Chat add-ons that format the line themselves: the badge waits for the user's word there.
 CB.OTHER_ADDONS = { "ElvUI", "Prat-3.0", "Chatter", "Glass", "Chattynator" }
--- Chat skins that copy the line of Blizzard's chat frame into a window of their own with a post-hook (the hook
--- gets the arguments of the call, so a wrapper inside the hook is not seen): the badge only shows there when the
--- wrapper of this add-on is the outermost one.
-CB.SKINS = { "EllesmereUIChat" }
--- Times the wrapper of one window is put around the hook of a skin again (a bound against add-ons that fight for
--- the outer place).
-CB.MAX_REWRAPS = 3
--- Seconds after entering the world when the windows are checked again (skins are built by deferred passes).
+-- Seconds after entering the world when the windows are checked again (windows are built by deferred passes).
 CB.REINSTALL_DELAYS = { 8, 25 }
 -- Chat windows are ChatFrame1.. (temporary windows come after the normal ones).
 CB.MAX_FRAMES = 50
--- Seconds after entering the world until the wrapper goes in, so it sits after other add-ons.
+-- Seconds after entering the world until the first check of the windows.
 CB.INSTALL_DELAY = 1
 
 local errors, off = 0, false
--- Lines that went through a wrapper in this session, lines that got a badge and lines the client called secret
--- (status report: tells a wrapper that is never called from one that finds nothing to badge).
+-- Lines that went through the filter in this session, lines that got a badge and lines the client called secret
+-- (status report: tells a filter that is never called from one that finds nothing to badge).
 local seen = { lines = 0, badged = 0, secret = 0 }
--- frame -> true for every window that carries the wrapper (the wrapper stays, it passes through when off).
-local wrapped = setmetatable({}, { __mode = "k" })
--- frame -> the newest wrapper (older ones pass through) and how often a window was wrapped again.
-local outer = setmetatable({}, { __mode = "k" })
-local rewraps = setmetatable({}, { __mode = "k" })
-local rewrapTotal = 0
 
--- The last lines that went through the wrapper, newest last in a ring of TRACE_SIZE preallocated slots. Memory only:
+-- The last lines that went through the filter, newest last in a ring of TRACE_SIZE preallocated slots. Memory only:
 -- no text, only the chat group, the first letters and the length of the name and the facts of the decision.
 -- Nothing is formatted here, CB.Trace does that on request.
 local TRACE_SIZE = 8
@@ -96,11 +84,6 @@ function CB.OtherAddons()
   return loaded(CB.OTHER_ADDONS)
 end
 
--- Names of the chat skins that are loaded (see CB.SKINS).
-function CB.Skins()
-  return loaded(CB.SKINS)
-end
-
 -- Switch on, consent given and not switched off by errors: the add-on logo may be shown.
 function CB.ForeverOn()
   return not off and settings().chatBadge == true and CB.Listening()
@@ -145,7 +128,6 @@ function CB.StatusFacts()
     heard = ns.Presence.Count(),
     localState = (ns.CrestLocal.Report() or { guildState = "unread" }).guildState,
     channelsOff = CBL.ChannelsOff(s.chatBadgeChannels),
-    skins = CB.Skins(),
     sending = Consent.Allows(CB.FN, "send", "group") or Consent.Allows(CB.FN, "send", "guild"),
   }
 end
@@ -192,6 +174,9 @@ end
 -- Rewriting --------------------------------------------------------------------------------------------
 
 local function fontSize(frame)
+  if type(frame) ~= "table" or type(frame.GetFont) ~= "function" then
+    return nil
+  end
   local ok, _, size = pcall(frame.GetFont, frame)
   return ok and size or nil
 end
@@ -213,15 +198,17 @@ local function record(group, name, why)
   end
 end
 
-local function rewrite(frame, text)
+local function rewrite(frame, event, text, author)
   local s = settings()
   if text ~= nil and ns.AutoGuard.Safe(text) == nil then
     seen.secret = seen.secret + 1
     record(nil, nil, "secret line")
     return nil
   end
+  -- Our own whisper lines name the receiver as sender: the logo belongs to the own character there.
+  local sender = event == "CHAT_MSG_WHISPER_INFORM" and PN.Self() or author
   local name, group
-  local result, why, info = CBL.Rewrite(text, {
+  local result, why, info = CBL.Rewrite(text, sender, event, {
     safe = ns.AutoGuard.Safe,
     channels = s.chatBadgeChannels,
     badge = function(who, chat)
@@ -270,7 +257,7 @@ local function outcome(slot)
   return string.format("forever=%s local=%s", slot.forever and "yes" or "no", part)
 end
 
--- The last lines of the wrapper as text, newest first: "<group> <name head>(<length>) <outcome>". Built on request
+-- The last lines of the filter as text, newest first: "<group> <name head>(<length>) <outcome>". Built on request
 -- only.
 function CB.Trace()
   local out = {}
@@ -298,65 +285,46 @@ local function fail(err)
   ns.Notify(text, "warning")
 end
 
-local function wrapper(original, frame, generation)
-  return function(self, text, ...)
-    -- An older wrapper of the same window lets the newer one outside it do the work.
-    if outer[frame] ~= nil and outer[frame] ~= generation then
-      return original(self, text, ...)
-    end
-    local line = text
-    seen.lines = seen.lines + 1
-    if CB.Active() then
-      local ok, result = pcall(rewrite, self, text)
-      if ok then
-        line = result or text
-        if result then
-          seen.badged = seen.badged + 1
-        end
-      else
-        pcall(fail, result)
-      end
-    else
-      record(nil, nil, "inactive")
-    end
-    return original(self, line, ...)
+-- Filter of the game: (frame, event, text, sender, ...) gives false (show the line) and the text with the logo.
+function CB.Filter(frame, event, text, author, ...)
+  seen.lines = seen.lines + 1
+  if not CB.Active() then
+    record(nil, nil, "inactive")
+    return false
   end
+  local ok, result = pcall(rewrite, frame, event, text, author)
+  if not ok then
+    pcall(fail, result)
+    return false
+  end
+  if result then
+    seen.badged = seen.badged + 1
+    return false, result, author, ...
+  end
+  return false
 end
 
-local function install(frame)
-  if type(frame) ~= "table" or type(frame.AddMessage) ~= "function" then
-    return
+local registered = false
+
+-- Adds the filter to every covered event, once.
+function CB.Register()
+  local add = g("ChatFrame_AddMessageEventFilter")
+  if registered or type(add) ~= "function" then
+    return registered
   end
-  local again = false
-  if wrapped[frame] then
-    -- A skin hooked in after this wrapper and reads the line the game wrote: go around it, a few times at most.
-    if (rewraps[frame] or 0) >= CB.MAX_REWRAPS or outer[frame] == nil or #CB.Skins() == 0 then
-      return
-    end
-    local current = frame.AddMessage
-    if type(current) ~= "function" or current == outer[frame].fn then
-      return
-    end
-    again = true
+  registered = true
+  for _, name in ipairs(CBL.EVENTS) do
+    pcall(add, "CHAT_MSG_" .. name, CB.Filter)
   end
-  -- Marked first: a failed assignment is not retried on every refresh.
-  wrapped[frame] = true
-  local token = {}
-  pcall(function()
-    local fn = wrapper(frame.AddMessage, frame, token)
-    token.fn = fn
-    outer[frame] = token
-    frame.AddMessage = fn
-  end)
-  if again then
-    rewraps[frame] = (rewraps[frame] or 0) + 1
-    rewrapTotal = rewrapTotal + 1
-  else
-    pcall(ns.CrestLink.Hook, frame)
-  end
+  return true
 end
 
--- Puts the wrapper into every chat window that exists, only while the badge is active. Safe to call often.
+function CB.Registered()
+  return registered
+end
+
+-- Puts the hover hooks of the logos into every chat window that exists (see CrestLink), only while the badge is
+-- active. Windows are only hooked, never changed. Safe to call often.
 function CB.Install()
   if not CB.Active() then
     return false
@@ -364,40 +332,15 @@ function CB.Install()
   for i = 1, CB.MAX_FRAMES do
     local frame = g("ChatFrame" .. i)
     if type(frame) == "table" then
-      install(frame)
+      pcall(ns.CrestLink.Hook, frame)
     end
   end
   return true
 end
 
--- True when the window carries the wrapper.
-function CB.Wrapped(frame)
-  return wrapped[frame] == true
-end
-
--- Chat windows that carry the wrapper and chat windows that exist (status report).
-function CB.WrappedCount()
-  local with, total = 0, 0
-  for i = 1, CB.MAX_FRAMES do
-    local frame = g("ChatFrame" .. i)
-    if type(frame) == "table" then
-      total = total + 1
-      if wrapped[frame] == true then
-        with = with + 1
-      end
-    end
-  end
-  return with, total
-end
-
 -- Counters of this session: { lines, badged, secret }.
 function CB.Seen()
   return { lines = seen.lines, badged = seen.badged, secret = seen.secret }
-end
-
--- How often a wrapper was put around a skin that hooked in after it.
-function CB.Rewraps()
-  return rewrapTotal
 end
 
 -- Errors and the switch-off of this session; the user switching the badge on again starts afresh.
@@ -410,6 +353,7 @@ local function reset()
 end
 
 ns.On("PLAYER_ENTERING_WORLD", function()
+  CB.Register()
   local timer = g("C_Timer")
   if type(timer) == "table" and type(timer.After) == "function" then
     pcall(timer.After, CB.INSTALL_DELAY, ns.Wrap("chatbadge", CB.Install))
@@ -452,7 +396,7 @@ end)
 ns.On("FG_CREST_UPDATE", function()
   ns.Safe("chatbadge", CB.Install)
 end)
--- Temporary windows (whisper pop-outs) appear after login.
+-- Temporary windows (whisper pop-outs) appear after login and need the hover hooks too.
 local hook = g("hooksecurefunc")
 if type(hook) == "function" and type(g("FCF_OpenTemporaryWindow")) == "function" then
   pcall(hook, "FCF_OpenTemporaryWindow", ns.Wrap("chatbadge", CB.Install))

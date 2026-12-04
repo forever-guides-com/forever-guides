@@ -175,11 +175,16 @@ function S.RecipeView()
   if type(v) ~= "table" then
     return {}
   end
-  return { slug = R.PROFESSIONS[v.slug] and v.slug or nil, skill = R.Whole(v.skill), selected = R.Whole(v.sel, SPELL_MAX) }
+  return {
+    slug = R.PROFESSIONS[v.slug] and v.slug or nil,
+    skill = R.Whole(v.skill),
+    selected = R.Whole(v.sel, SPELL_MAX),
+  }
 end
 
 function S.SetRecipeView(slug, skill, selected)
-  charStore().recipes = { slug = R.PROFESSIONS[slug] and slug or nil, skill = R.Whole(skill), sel = R.Whole(selected, SPELL_MAX) }
+  charStore().recipes =
+    { slug = R.PROFESSIONS[slug] and slug or nil, skill = R.Whole(skill), sel = R.Whole(selected, SPELL_MAX) }
 end
 
 -- Per character: slug (a known slug), target and from (whole skill, nil = automatic), stock (take the
@@ -187,7 +192,7 @@ end
 -- for every list window), autoOpen (the list opens by itself at the auction house), panelOpen ("open" | "closed" | nil:
 -- what the player last chose by hand for the auction house panel, nil = not chosen yet), planMode ("yellow" | "cheapest",
 -- how the dynamic profession plan levels, see ProfessionPlan.lua), arcaniteRod (the optional Runed Arcanite Rod
--- step of the standard enchanting route is included, default off).
+-- step of the standard enchanting route is included, default off), recipeSort (sort of the recipe page: "skill" | "name" | "profit" | "margin").
 local CHAR_OPTS = { slug = true, target = true, from = true, stock = true, all = true }
 
 local function optsOf(key)
@@ -208,6 +213,8 @@ function S.Option(key)
     return (v == "open" or v == "closed") and v or nil
   elseif key == "planMode" then
     return v == "cheapest" and v or "yellow"
+  elseif key == "recipeSort" then
+    return (v == "name" or v == "profit" or v == "margin") and v or "skill"
   end
   if type(v) == "boolean" then
     return v
@@ -238,6 +245,10 @@ function S.SetOption(key, value)
   elseif key == "panelOpen" then
     opts.panelOpen = (value == "open" or value == "closed") and value or nil
     -- Nothing shows this value, so no listener needs to repaint for it.
+    return S.Option(key)
+  elseif key == "recipeSort" then
+    -- The recipe page repaints itself.
+    opts.recipeSort = (value == "name" or value == "profit" or value == "margin") and value or nil
     return S.Option(key)
   else
     return nil
@@ -562,7 +573,15 @@ function S.PriceInfo(itemId)
     age = t and t > 0 and math.max(0, math.floor((now() - t) / DAY)) or nil
     local old = age ~= nil and age > maxAgeDays()
     if not old then
-      return { unit = entry.min, source = "own", house = house, houseKey = houseKey, age = age, old = false, info = entry }
+      return {
+        unit = entry.min,
+        source = "own",
+        house = house,
+        houseKey = houseKey,
+        age = age,
+        old = false,
+        info = entry,
+      }
     end
   end
   local unit = ns.PriceSourceAddon.Unit(itemId)
@@ -1266,12 +1285,15 @@ local function finishPlan(plan)
     local function recipeOf(id)
       if memo[id] == nil then
         local r = findRecipe(id, plan.slug)
-        if r and not PL.CanCraft({
-          chosen = charStore().craft[id] == "craft",
-          sameRoute = r.slug == plan.slug,
-          hasProfession = S.Skill(r.slug) ~= nil,
-          knows = ns.RecipeKnown ~= nil and ns.RecipeKnown.OwnHas(r.spell) == true,
-        }) then
+        if
+          r
+          and not PL.CanCraft({
+            chosen = charStore().craft[id] == "craft",
+            sameRoute = r.slug == plan.slug,
+            hasProfession = S.Skill(r.slug) ~= nil,
+            knows = ns.RecipeKnown ~= nil and ns.RecipeKnown.OwnHas(r.spell) == true,
+          })
+        then
           r = nil
         end
         memo[id] = r or false

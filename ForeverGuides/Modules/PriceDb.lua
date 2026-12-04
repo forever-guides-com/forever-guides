@@ -6,8 +6,9 @@
 -- md, mx, ts } }, scan = { at, items, rows, skipped, secs } } } }, see PriceDbLogic for the fields.
 -- Houses per realm: alliance, horde, one per neutral house and the legacy houses of older versions
 -- (PriceDbLogic.lua, "Houses").
--- Nothing here sends a query of its own except the full list request of StartScan and the exact-name
--- query of the sell slot (live capture).
+-- Nothing here sends a query of its own except the full list request of StartScan, the summary browse
+-- query of StartSummaryScan (lowest price per item, no request limit) and the exact-name query of the
+-- sell slot (live capture).
 local _, ns = ...
 local PL, L = ns.PriceDbLogic, ns.L
 local readable = ns.ItemInfo.readable
@@ -29,6 +30,8 @@ ns.AddLocale("enUS", {
   ["prices.reason.timeout"] = "The auction house did not answer (cooldown or busy). Try again later.",
   ["prices.reason.cancelled"] = "Scan cancelled.",
   ["prices.reason.error"] = "The scan stopped because of an error.",
+  ["prices.reason.interrupted"] = "The scan stopped because another search was started.",
+  ["prices.reason.nodata"] = "The auction house returned no prices. Try again in a moment.",
   ["prices.house.alliance"] = "Alliance",
   ["prices.house.horde"] = "Horde",
   ["prices.house.neutral"] = "Neutral",
@@ -48,6 +51,8 @@ ns.AddLocale("deDE", {
   ["prices.reason.timeout"] = "Das Auktionshaus hat nicht geantwortet (Wartezeit oder ausgelastet). Versuche es später erneut.",
   ["prices.reason.cancelled"] = "Scan abgebrochen.",
   ["prices.reason.error"] = "Der Scan wurde wegen eines Fehlers beendet.",
+  ["prices.reason.interrupted"] = "Der Scan wurde beendet, weil eine andere Suche gestartet wurde.",
+  ["prices.reason.nodata"] = "Das Auktionshaus hat keine Preise geliefert. Versuche es gleich noch einmal.",
   ["prices.house.alliance"] = "Allianz",
   ["prices.house.horde"] = "Horde",
   ["prices.house.neutral"] = "Neutral",
@@ -113,6 +118,40 @@ local function requestList()
     return false, "ReplicateItems is missing"
   end
   return pcall(api.ReplicateItems)
+end
+
+-- Item class of an id from the local item data (no server request), nil when unknown.
+local function itemClass(id)
+  local c = rawget(_G, "C_Item")
+  local f = type(c) == "table" and c.GetItemInfoInstant or rawget(_G, "GetItemInfoInstant")
+  if type(f) == "function" then
+    -- id, type, subtype, equip location, icon, class id
+    local ok, _, _, _, _, _, class = pcall(f, id)
+    return ok and readable(class) and class or nil
+  end
+end
+
+-- Base item level of an id from the item cache, nil when not cached.
+local function baseItemLevel(id)
+  local c = rawget(_G, "C_Item")
+  local f = type(c) == "table" and c.GetItemInfo or rawget(_G, "GetItemInfo")
+  if type(f) == "function" then
+    -- name, link, quality, item level
+    local ok, _, _, _, level = pcall(f, id)
+    return ok and readable(level) and level or nil
+  end
+end
+
+local SUMMARY_API = { "SendBrowseQuery", "GetBrowseResults", "RequestMoreBrowseResults", "HasFullBrowseResults" }
+
+local function summarySupported()
+  local timer = rawget(_G, "C_Timer")
+  for _, name in ipairs(SUMMARY_API) do
+    if not auction(name) then
+      return false
+    end
+  end
+  return type(timer) == "table" and type(timer.After) == "function"
 end
 
 -- Storage ---------------------------------------------------------------------------------------------
@@ -338,7 +377,7 @@ function P.Count(house)
   return h and PL.Count(h.items) or 0
 end
 
--- { at, items, rows, skipped, secs } of the last finished scan of a house (default the house of the
+-- { at, items, rows, skipped, secs, mode } of the last finished scan of a house (default the house of the
 -- player's faction), nil when there was none. rows = rows with a price, skipped = rows without one.
 function P.LastScan(house)
   local h = peek(keyOf(house))
@@ -352,6 +391,7 @@ function P.LastScan(house)
     rows = s.rows or 0,
     skipped = s.skipped or 0,
     secs = s.secs or 0,
+    mode = s.mode == "summary" and "summary" or "full",
   }
 end
 
@@ -384,6 +424,7 @@ end
 
 local function release(s)
   s.buckets, s.ids, s.mn, s.md, s.mx = nil, nil, nil, nil, nil
+  s.queue, s.prices = nil, nil
 end
 
 local function touched()
@@ -451,6 +492,7 @@ function finishStep(s)
   if h then
     local scan = h.scan
     scan.at, scan.items, scan.rows, scan.skipped = s.stamp, s.items, s.rows, s.skipped
+    scan.mode = s.mode
     scan.secs = math.floor(clock() - s.startedAt + 0.5)
   end
   s.endedAt = clock()
@@ -569,6 +611,192 @@ local function onList()
   later(s, readStep)
 end
 
+-- Summary scan ----------------------------------------------------------------------------------------
+-- The browse list holds the lowest unit price of every item and has no request limit. The first batch
+-- comes with AUCTION_HOUSE_BROWSE_RESULTS_UPDATED, more with ..._ADDED after RequestMoreBrowseResults,
+-- until HasFullBrowseResults. Batches wait in s.queue and are read ROWS_PER_SLICE rows per tick.
+
+-- Writes the lowest prices like fresh sightings (PL.Passive keeps median, highest and a newer price).
+local function summaryWriteStep(s)
+  if blocked(s) then
+    return
+  end
+  local h = houseData(s.key)
+  local n = #s.ids
+  local last = math.min(s.cursor + PL.ITEMS_PER_SLICE - 1, n)
+  for i = s.cursor, last do
+    if h then
+      PL.Passive(h.items, s.ids[i], s.prices[s.ids[i]], s.stamp)
+    end
+  end
+  s.cursor = last + 1
+  progress(s, last)
+  if last >= n then
+    release(s)
+    later(s, trimStep)
+  else
+    later(s, summaryWriteStep)
+  end
+end
+
+local function startSummaryWrite(s)
+  local ids = {}
+  for id in pairs(s.prices) do
+    ids[#ids + 1] = id
+  end
+  if #ids == 0 then
+    return fail(s, "nodata")
+  end
+  table.sort(ids)
+  s.ids, s.items, s.cursor, s.queue = ids, #ids, 1, nil
+  setPhase(s, "aggregating", #ids)
+  later(s, summaryWriteStep)
+end
+
+-- Asks for the next batch; no event within SCAN_TIMEOUT ends the scan.
+local function requestMore(s)
+  local fn = auction("RequestMoreBrowseResults")
+  if not (fn and pcall(fn)) then
+    return fail(s, "error")
+  end
+  s.waiting, s.seq = true, s.seq + 1
+  local seq = s.seq
+  after(PL.SCAN_TIMEOUT, function()
+    if s == state.scan and s.waiting and s.seq == seq then
+      fail(s, "nodata")
+    end
+  end)
+end
+
+-- Reads ROWS_PER_SLICE queued rows per tick into the lowest price per item.
+local function summaryReadStep(s)
+  if blocked(s) then
+    return
+  end
+  local budget = PL.ROWS_PER_SLICE
+  while budget > 0 and s.qi <= #s.queue do
+    local rows = s.queue[s.qi]
+    local last = math.min(s.ri + budget - 1, #rows)
+    for i = s.ri, last do
+      local row = rows[i]
+      local id, price = PL.BrowseRow(row, readable, itemClass, baseItemLevel)
+      if id and not (readable(row.totalQuantity) and row.totalQuantity == 0) then
+        local known = s.prices[id]
+        s.prices[id] = known and math.min(known, price) or price
+        s.rows = s.rows + 1
+      else
+        s.skipped = s.skipped + 1
+      end
+    end
+    budget = budget - math.max(0, last - s.ri + 1)
+    if last >= #rows then
+      s.qi, s.ri = s.qi + 1, 1
+    else
+      s.ri = last + 1
+    end
+  end
+  s.done = s.rows + s.skipped
+  if s.qi <= #s.queue then
+    return later(s, summaryReadStep)
+  end
+  s.pumping = false
+  if call(auction("HasFullBrowseResults")) == true then
+    startSummaryWrite(s)
+  else
+    requestMore(s)
+  end
+end
+
+-- Queues a batch of browse rows of our query; first = the answer to the query (the whole current list).
+local function queueRows(s, rows, first)
+  if first then
+    rows = call(auction("GetBrowseResults"))
+  end
+  if type(rows) ~= "table" then
+    return
+  end
+  s.waiting = false
+  if first then
+    s.stamp = now()
+    setPhase(s, "reading", 0)
+  end
+  s.queue[#s.queue + 1] = rows
+  s.received = s.received + #rows
+  if not s.pumping then
+    s.pumping = true
+    later(s, summaryReadStep)
+  end
+end
+
+-- A browse query of anyone else replaces the list the scan reads. C_AuctionHouse stays unhooked (a hook
+-- writes into the protected namespace table and taints it), so the replacement is read from the events:
+-- our own list only grows (RESULTS_ADDED), an UPDATED event after the first batch that comes with fewer
+-- rows than we already received belongs to a new query. A foreign list that is at least as long cannot
+-- be told apart and holds the same kind of rows, so it is read like our own.
+local function listReplaced(s)
+  local list = call(auction("GetBrowseResults"))
+  return type(list) == "table" and #list < s.received
+end
+
+-- Browse events while a summary scan runs. Returns true when the scan took the event (the passive
+-- recording must skip it). Another update of the list after the first is counted and ignored.
+local function onSummaryEvent(added)
+  local s = state.scan
+  if not (s and s.mode == "summary" and active()) then
+    return false
+  end
+  if s.phase == "waiting" then
+    queueRows(s, nil, true)
+  elseif type(added) == "table" and s.phase == "reading" then
+    queueRows(s, added, false)
+  elseif added == nil and s.phase == "reading" and listReplaced(s) then
+    fail(s, "interrupted")
+    return false
+  else
+    s.ignored = s.ignored + 1
+  end
+  return true
+end
+
+local function startSummary(fallback)
+  local s = {
+    mode = "summary",
+    fallback = fallback or nil,
+    phase = "waiting",
+    done = 0,
+    total = 0,
+    step = 0,
+    ignored = 0,
+    rows = 0,
+    skipped = 0,
+    received = 0,
+    seq = 0,
+    qi = 1,
+    ri = 1,
+    queue = {},
+    prices = {},
+    startedAt = clock(),
+    key = P.HouseKey(),
+    house = P.House(),
+  }
+  state.scan = s
+  -- searchString, sorts, filters, itemClassFilters: the empty query lists every item.
+  local query = { searchString = "", sorts = {}, filters = {}, itemClassFilters = {} }
+  local sent, err = pcall(auction("SendBrowseQuery"), query)
+  if not sent then
+    ns.Log.warn("prices: SendBrowseQuery failed: %s", tostring(err))
+    fail(s, "error")
+    return false, "error"
+  end
+  emitPhase(s)
+  after(PL.SCAN_TIMEOUT, function()
+    if s == state.scan and s.phase == "waiting" then
+      fail(s, "nodata")
+    end
+  end)
+  return true
+end
+
 local function replicateSupported()
   local timer = rawget(_G, "C_Timer")
   return auction("ReplicateItems") ~= nil
@@ -585,27 +813,35 @@ local function cooldownLeft()
   return d and PL.CooldownLeft(d.lastRequest, now()) or 0
 end
 
+-- The reason no scan of this kind can start now, nil when none stops it.
+local function blockReason(supported)
+  if not P.Enabled() then
+    return "disabled"
+  end
+  if not supported then
+    return "unsupported"
+  end
+  if active() then
+    return "busy"
+  end
+  if not state.open then
+    return "closed"
+  end
+  if not P.House() then
+    return "house"
+  end
+  if inCombat() then
+    return "combat"
+  end
+end
+
 -- ok, reason, seconds: reason is "disabled", "unsupported", "busy", "closed" (auction house window not
 -- open), "house" (the auctioneer cannot be read, so the house is unknown), "combat" or "cooldown"
 -- (seconds = time left).
 function P.CanScan()
-  if not P.Enabled() then
-    return false, "disabled"
-  end
-  if not replicateSupported() then
-    return false, "unsupported"
-  end
-  if active() then
-    return false, "busy"
-  end
-  if not state.open then
-    return false, "closed"
-  end
-  if not P.House() then
-    return false, "house"
-  end
-  if inCombat() then
-    return false, "combat"
+  local reason = blockReason(replicateSupported())
+  if reason then
+    return false, reason
   end
   local left = cooldownLeft()
   if left > 0 then
@@ -614,10 +850,33 @@ function P.CanScan()
   return true
 end
 
--- Requests the whole list. Returns true, or false, reason and for "cooldown" the seconds left.
+-- Same as CanScan for the summary scan, which has no request limit.
+function P.CanSummary()
+  local reason = blockReason(summarySupported())
+  if reason then
+    return false, reason
+  end
+  return true
+end
+
+-- Reads the lowest price of every item through the browse list. Returns true, or false and the reason.
+function P.StartSummaryScan()
+  local ok, reason = P.CanSummary()
+  if not ok then
+    return false, reason
+  end
+  return startSummary(false)
+end
+
+-- Requests the whole list; where that is not possible (unsupported, request limit) or the house does
+-- not answer, the summary scan takes over once. Returns true, or false, reason and for "cooldown" the
+-- seconds left.
 function P.StartScan()
   local ok, reason, seconds = P.CanScan()
   if not ok then
+    if (reason == "cooldown" or reason == "unsupported") and P.CanSummary() then
+      return startSummary(false)
+    end
     return false, reason, seconds
   end
   local s = {
@@ -645,9 +904,30 @@ function P.StartScan()
   after(PL.SCAN_TIMEOUT, function()
     if s == state.scan and s.phase == "waiting" then
       fail(s, P.REASON_TIMEOUT)
+      -- The failed scan is replaced, the note tells the player why.
+      if P.CanSummary() then
+        startSummary(true)
+      end
     end
   end)
   return true
+end
+
+-- "summary" (default) or "full": the scan the main button and everything else that just wants prices runs.
+function P.ScanMode()
+  local s = type(ns.db) == "table" and type(ns.db.settings) == "table" and ns.db.settings.priceDb
+  return type(s) == "table" and s.scanMode == "full" and "full" or "summary"
+end
+
+-- The scan of the chosen mode. A client without the browse list takes the full scan in every mode.
+function P.StartDefaultScan()
+  if P.ScanMode() == "summary" then
+    local ok, reason = P.CanSummary()
+    if ok or reason ~= "unsupported" then
+      return P.StartSummaryScan()
+    end
+  end
+  return P.StartScan()
 end
 
 -- Stops a running scan. Returns true when one was running.
@@ -659,7 +939,9 @@ function P.CancelScan()
   return false
 end
 
--- { phase, house, done, total, reason, elapsed, rows, skipped, ignored }: house = the house being
+-- { phase, house, done, total, reason, elapsed, rows, skipped, ignored, mode, fallback }: mode "full" or
+-- "summary" (total stays 0 while reading, the number of rows is not known), fallback = a summary scan that
+-- replaced a full scan the house did not answer. house = the house being
 -- scanned (nil while idle), phase is "idle" (no scan since the
 -- start), "waiting", "reading" (done and total count rows), "aggregating" (done and total count the
 -- work on the items, twice the items), "done" or "failed" (reason). rows and skipped: rows with and
@@ -680,6 +962,8 @@ function P.ScanState()
     rows = s.rows or (b and b.rows) or 0,
     skipped = s.skipped or (b and b.skipped) or 0,
     ignored = s.ignored,
+    mode = s.mode or "full",
+    fallback = s.fallback == true,
   }
 end
 
@@ -713,7 +997,7 @@ end
 -- Passive recording --------------------------------------------------------------------------------------
 
 -- Passive recording keeps the lowest unit price of plain items only (see PL.PlainItemId): gear is
--- skipped on purpose, a variant with an item level would pass off as the base item.
+-- recorded only at its base item level, a variant would pass off as the base item.
 local function trimIfFull(h)
   if PL.Count(h.items) > PL.MAX_ITEMS then
     PL.Trim(h.items, PL.MAX_ITEMS)
@@ -732,7 +1016,7 @@ local function recordOne(id, price)
 end
 
 local function onBrowse(_, added)
-  if not P.Enabled() then
+  if onSummaryEvent(added) or not P.Enabled() then
     return
   end
   local key = recordKey()
@@ -743,7 +1027,7 @@ local function onBrowse(_, added)
   end
   local stamp, new, seen = now(), 0, 0
   for i = 1, math.min(#rows, PL.MAX_PASSIVE_ROWS) do
-    local id, price = PL.BrowseRow(rows[i], readable)
+    local id, price = PL.BrowseRow(rows[i], readable, itemClass, baseItemLevel)
     if id then
       seen = seen + 1
       if PL.Passive(h.items, id, price, stamp) then
@@ -759,9 +1043,44 @@ local function onBrowse(_, added)
   end
 end
 
+-- A complete result for one item (the client holds every row) is a full observation like a scan: lowest,
+-- median and highest replace the saved values. Until the result is complete only the lowest price is kept.
+local function recordComplete(id, mn, md, mx)
+  local key = recordKey()
+  local h = key and houseData(key)
+  if h then
+    PL.ApplyScan(h.items, id, mn, md, mx, now())
+    trimIfFull(h)
+    touched()
+  end
+end
+
+-- Rows { price, qty } of the commodity result of an item, nil while it is not complete or too long.
+local function commodityRows(itemId)
+  local n = call(auction("GetNumCommoditySearchResults"), itemId)
+  if not (call(auction("HasFullCommoditySearchResults"), itemId) == true and readable(n) and n >= 1) then
+    return nil
+  end
+  if n > PL.MAX_PASSIVE_ROWS then
+    return nil
+  end
+  local rows = {}
+  for i = 1, n do
+    local info = call(auction("GetCommoditySearchResultInfo"), itemId, i)
+    if type(info) == "table" and readable(info.unitPrice) and readable(info.quantity) then
+      rows[#rows + 1] = { price = info.unitPrice, qty = info.quantity }
+    end
+  end
+  return rows
+end
+
 local function onCommodity(_, itemId)
   if not (P.Enabled() and readable(itemId) and itemId >= 1) then
     return
+  end
+  local mn, md, mx = PL.AggregateWeighted(commodityRows(itemId))
+  if mn then
+    return recordComplete(itemId, math.floor(mn + 0.5), md, math.floor(mx + 0.5))
   end
   local info = call(auction("GetCommoditySearchResultInfo"), itemId, 1)
   local price = type(info) == "table" and info.unitPrice or nil
@@ -770,12 +1089,38 @@ local function onCommodity(_, itemId)
   end
 end
 
+-- Unit prices of the buyout auctions of an item search, nil while the result is not complete or too long.
+local function itemSearchPrices(itemKey)
+  local n = call(auction("GetNumItemSearchResults"), itemKey)
+  if not (call(auction("HasFullItemSearchResults"), itemKey) == true and readable(n) and n >= 1) then
+    return nil
+  end
+  if n > PL.MAX_PASSIVE_ROWS then
+    return nil
+  end
+  local prices = {}
+  for i = 1, n do
+    local info = call(auction("GetItemSearchResultInfo"), itemKey, i)
+    if type(info) == "table" and readable(info.buyoutAmount) and readable(info.quantity) then
+      prices[#prices + 1] = PL.UnitPrice(info.buyoutAmount, info.quantity)
+    end
+  end
+  return prices
+end
+
 local function onItemSearch(_, itemKey)
   if not P.Enabled() then
     return
   end
-  local id = PL.PlainItemId(itemKey, readable)
-  local info = id and call(auction("GetItemSearchResultInfo"), itemKey, 1)
+  local id = PL.PlainItemId(itemKey, readable, itemClass, baseItemLevel)
+  if not id then
+    return
+  end
+  local mn, md, mx = PL.Aggregate(itemSearchPrices(itemKey))
+  if mn then
+    return recordComplete(id, mn, md, mx)
+  end
+  local info = call(auction("GetItemSearchResultInfo"), itemKey, 1)
   local price = type(info) == "table" and info.buyoutAmount or nil
   if readable(price) and price >= 1 then
     recordOne(id, price)
@@ -1098,7 +1443,9 @@ ns.On("REPLICATE_ITEM_LIST_UPDATE", onList)
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", onBrowse)
 ns.On("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", onBrowse)
 ns.On("COMMODITY_SEARCH_RESULTS_UPDATED", onCommodity)
+ns.On("COMMODITY_SEARCH_RESULTS_ADDED", onCommodity)
 ns.On("ITEM_SEARCH_RESULTS_UPDATED", onItemSearch)
+ns.On("ITEM_SEARCH_RESULTS_ADDED", onItemSearch)
 ns.On("AUCTION_ITEM_LIST_UPDATE", onListUpdate)
 ns.On("NEW_AUCTION_UPDATE", onSellSlot)
 ns.On("UI_INFO_MESSAGE", onInfoMessage)

@@ -459,7 +459,9 @@ Store.defaults = {
     inventoryColors = true,
     -- Auction house prices (Modules/PriceDb.lua): record them, age in days after which a price counts as old.
     -- showOther: item tooltips also list the prices of the other auction houses (neutral houses, other faction).
-    priceDb = { enabled = true, maxAgeDays = 14, showOther = false },
+    -- craftTip: pattern items (plans, patterns, recipes, formulas) show crafting cost and profit.
+    -- scanMode: "summary" (lowest price per item, no request limit) or "full" (low, median, high, every 15 min).
+    priceDb = { enabled = true, maxAgeDays = 14, showOther = false, craftTip = true, scanMode = "summary" },
     -- Sell helper at the merchant (Modules/SellHelper.lua): gray items, white, green, blue and epic gear
     -- below an item level (0 = rule off) or every item of a quality (switches, off), bind filter (all,
     -- unbound, bound), keep consumables, crafting reagents and upgrades, protected item ids (comma

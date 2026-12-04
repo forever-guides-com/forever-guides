@@ -326,6 +326,34 @@ function R.Sort(list, lang)
   return out
 end
 
+-- Sorted copy by a view sort: "skill" (R.Sort), "name", "profit" or "margin" (highest first, recipes
+-- without a value last). results: recipe -> RecipeProfitLogic.Profit result, needed for the last two.
+function R.SortBy(list, mode, lang, results)
+  if mode ~= "name" and mode ~= "profit" and mode ~= "margin" then
+    return R.Sort(list, lang)
+  end
+  local names = {}
+  local out = {}
+  for i, r in ipairs(list) do
+    out[i] = r
+    names[r] = R.Name(r, lang):lower()
+  end
+  local function nameOf(r)
+    return names[r]
+  end
+  if mode == "name" then
+    table.sort(out, function(a, b)
+      if names[a] ~= names[b] then
+        return names[a] < names[b]
+      end
+      return a.s < b.s
+    end)
+  else
+    table.sort(out, ns.RecipeProfitLogic.Comparator(mode, results or {}, nameOf))
+  end
+  return out
+end
+
 -- Rows -----------------------------------------------------------------------------------------------
 
 local function groupName(g, lang)
@@ -338,13 +366,19 @@ end
 -- Grouped by the game's categories (data.groups, recipe field g, parents p, order o) when the data has
 -- them, else flat in sections per band at o.skill. o: lang, skill, collapsed ({ [headId] = true }),
 -- forceOpen (ignore collapsed, e.g. while searching), otherName (head of recipes without a category),
--- presorted (the list is already in R.Sort order).
+-- presorted (the list is already in the wanted order), flat (recipes only, no heads, in list order).
 function R.Rows(data, list, o)
   o = o or {}
   local lang = o.lang
   local sorted = o.presorted and list or R.Sort(list, lang)
   local collapsed = o.forceOpen and {} or o.collapsed or {}
   local rows = {}
+  if o.flat then
+    for _, r in ipairs(sorted) do
+      rows[#rows + 1] = { kind = "recipe", recipe = r, depth = 0 }
+    end
+    return rows
+  end
   local groups = type(data) == "table" and type(data.groups) == "table" and data.groups or {}
   local grouped = next(groups) ~= nil
   if grouped then

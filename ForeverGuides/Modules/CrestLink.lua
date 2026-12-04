@@ -1,5 +1,5 @@
 -- Hover tooltips for the guild and community logos in the chat lines (ChatBadge puts the links in, see
--- CrestLogic.Link). The links only exist to be hovered: a click does nothing. The tooltip comes from the
+-- CrestLogic.Link, in front of the message text). The links only exist to be hovered: a click does nothing. The tooltip comes from the
 -- chat windows' OnHyperlinkEnter and OnHyperlinkLeave, hooked once per window; the hooks answer nothing that is
 -- not one of our links and never raise an error into the chat.
 --   logo of the add-on  title, that the player uses the add-on, and all logos of the player: the guild and every
@@ -102,7 +102,8 @@ local function hide()
   end
 end
 
--- The hooks go onto a chat window once. Safe to call often.
+-- The hooks go onto a chat window once. HookScript adds a post-hook and writes no field of the window, so the game's
+-- own chat code never reads a value of ours. Safe to call often.
 function CK.Hook(frame)
   if hooked[frame] or type(frame) ~= "table" or type(frame.HookScript) ~= "function" then
     return false

@@ -56,7 +56,8 @@ function CU.Rewrite(msg)
   end)
 end
 
--- Every line event we already filter elsewhere, plus system lines, emotes and Battle.net whispers.
+-- Every line event we already filter elsewhere, plus emotes and Battle.net whispers. No system lines: the game
+-- registers its own battleground filter on them and an add-on entry in that list taints the battleground join summary.
 local CHAT_EVENTS = {
   "SAY",
   "YELL",
@@ -71,7 +72,6 @@ local CHAT_EVENTS = {
   "WHISPER",
   "WHISPER_INFORM",
   "CHANNEL",
-  "SYSTEM",
   "EMOTE",
   "BN_WHISPER",
   "BN_WHISPER_INFORM",

@@ -5,7 +5,33 @@ ns.Data.Changelog = {
   v = 1,
   versions = {
     {
+      version = "1.2.1",
+      highlights = {
+        { head = { de = "Gewinn im Berufe-Fenster", en = "Profit in the profession window" }, text = { de = "Jedes Rezept zeigt, was es nach Gebühr und Material im Auktionshaus einbringt.", en = "Each recipe shows what it earns at the auction house after fee and materials." }, go = "professions" },
+        { head = { de = "Herstellungskosten im Tooltip", en = "Crafting cost in the tooltip" }, text = { de = "Rezepte und hergestellte Gegenstände zeigen Materialkosten, AH-Preis und Gewinn.", en = "Recipes and crafted items show material cost, auction price and profit." } },
+        { head = { de = "Schlachtfelder ohne Fehlerflut", en = "Battlegrounds without an error flood" }, text = { de = "Die Zeile „Spieler sind der Schlacht beigetreten“ wiederholt sich nicht mehr endlos.", en = "The \"players joined the battle\" line no longer repeats endlessly." } },
+      },
+      added = {
+        { de = "Berufe: Jedes Rezept zeigt den Gewinn beim Verkauf im Auktionshaus, nach Abzug von 5 % Gebühr und Materialkosten. Sortierbar nach Gewinn, Marge, Name oder Stufe.", en = "Professions: Each recipe shows its auction house profit after the 5% fee and material cost. Sort by profit, margin, name or skill.", go = "professions" },
+        { de = "Berufe: Der Block AH-Rechnung im Rezept nennt Verkaufspreis, Gebühr, Material je Reagenz, Gewinn und Marge samt Alter der Preise.", en = "Professions: The Auction math block of a recipe shows sale price, fee, cost per reagent, profit and margin with the age of the prices.", go = "professions" },
+        { de = "Tooltip: Rezeptgegenstände und hergestellte Gegenstände zeigen Materialkosten, AH-Preis des fertigen Gegenstands und Gewinn. Abschaltbar in den Auktionshaus-Einstellungen.", en = "Tooltip: Recipe items and crafted items show material cost, the auction price of the finished item and profit. Can be switched off in the auction house settings." },
+        { de = "Auktionspreise: Ein Zusammenfassungs-Scan liest den Tiefstpreis jedes Items ohne Wartezeit.", en = "Auction prices: A summary scan reads the lowest price of every item without a wait." },
+      },
+      changed = {
+        { de = "Auktionspreise: Der Scan-Button startet standardmäßig den Zusammenfassungs-Scan. Der komplette Scan mit Median und Höchstpreis (alle 15 Minuten) bleibt über einen zweiten Button und eine Einstellung erreichbar.", en = "Auction prices: The scan button now runs the summary scan by default. The full scan with median and highest price (every 15 minutes) stays available through a second button and a setting." },
+        { de = "Berufe: Kopf und Filter bleiben stehen, Rezeptliste und Details scrollen jeweils für sich.", en = "Professions: The header and filters stay in place, the recipe list and the details scroll on their own.", go = "professions" },
+        { de = "Chat: Das Forever-Logo steht jetzt vor dem Nachrichtentext.", en = "Chat: The Forever logo now sits in front of the message text." },
+      },
+      fixed = {
+        { de = "Schlachtfelder: Die Zeile „Spieler sind der Schlacht beigetreten“ wiederholt sich nicht mehr endlos, die Fehlerflut beim Beitritt ist weg.", en = "Battlegrounds: The \"players joined the battle\" line no longer repeats endlessly and the error flood on joining is gone." },
+        { de = "Auktionspreise: Die Suche nach einem Item oder das Einstellen zum Verkauf aktualisiert Niedrigster, Median und Höchster, auch bei Waffen, Rüstung und Rezepten.", en = "Auction prices: Searching for an item or putting it into the sell slot updates its lowest, median and highest price, including weapons, armor and recipes." },
+        { de = "Auktionspreise: Ein neuerer Suchpreis ersetzt einen älteren auch dann, wenn er höher ist.", en = "Auction prices: A newer search price replaces an older one even when it is higher." },
+        { de = "Auktionspreise: Das Addon verändert die Auktionshaus-Schnittstelle des Spiels nicht mehr.", en = "Auction prices: The addon no longer modifies the auction house interface of the game." },
+      },
+    },
+    {
       version = "1.2.0",
+      date = "2026-12-02",
       popup = true,
       highlights = {
         { head = { de = "Persönliche Berufsroute", en = "Personal profession route" }, text = { de = "Sie rechnet aus deinen Rezepten, Plänen und dem letzten Auktionshaus-Scan den günstigsten Weg zum Ziel.", en = "It works out the cheapest way to your goal from your recipes, plans and the last auction house scan." }, go = "professionroute" },
@@ -252,27 +278,6 @@ ns.Data.Changelog = {
       },
       fixed = {
         { de = "Fenster: Inhalte des Addon-Fensters liegen nicht mehr über anderen Fenstern, wenn das Fenster nach vorn kommt.", en = "Windows: Contents of the add-on window no longer sit above other windows when the window comes to the front." },
-      },
-    },
-    {
-      version = "0.8.4",
-      date = "2026-11-15",
-      highlights = {
-      },
-      added = {
-        { de = "Berufsroute: \"Start bis Ziel zur Einkaufsliste\" setzt die Materialien des Bereichs auf die Liste, mit \"Schritte auswählen\" nur die gewählten Schritte.", en = "Profession route: \"Start to target to the list\" puts the materials of the range on the list, \"Pick steps\" only the chosen steps.", go = "professionroute" },
-        { de = "Berufsroute: Jeder Schritt zeigt Rezeptrolle und fertiges Item mit eigenem Tooltip. Ein Klick öffnet das Rezept im Berufsfenster, der Hammer auf der Rolle immer.", en = "Profession route: Every step shows the recipe scroll and the finished item with its own tooltip. A click opens the recipe in the profession window, the hammer always does.", go = "professionroute" },
-        { de = "Berufe: Fehlt der Beruf oder das Rezept, sagt das Addon beim Klick, was fehlt, statt das Fenster zu öffnen.", en = "Professions: Without the profession or the recipe, a click says what is missing instead of opening the window.", go = "professionroute" },
-        { de = "Einkaufsliste: Knöpfe zum Öffnen der kleinen Liste auf den Seiten Berufe und Berufsroute, in den Einstellungen und in der Titelleiste.", en = "Shopping list: Buttons that open the small list on the professions and profession route pages, in the settings and in the title bar.", go = "professions" },
-      },
-      changed = {
-        { de = "Berufe: Materialien zeigen den vollen Item-Tooltip mit Icon, Herstellungskosten, Händlerpreis und den AH-Preisen aus dem letzten Scan.", en = "Professions: Materials show the full item tooltip with icon, crafting cost, vendor price and the auction prices of the last scan.", go = "professionroute" },
-        { de = "Berufe: \"Zur Einkaufsliste hinzufügen\" legt beim hergestellten Item die Reagenzien an, \"Fertig hinzufügen\" das fertige Item. Beides steht nebeneinander.", en = "Professions: \"Add to shopping list\" on a made item adds its reagents, \"Add finished\" the finished item. Both stand side by side.", go = "professions" },
-        { de = "Berufe: Die Seite merkt sich Beruf und Skill vom letzten Besuch.", en = "Professions: The page remembers profession and skill of the last visit.", go = "professions" },
-        { de = "Einkaufsliste: Die kleine Liste zeigt die Menge vor dem Namen und im Tooltip, wie viel noch zu kaufen ist und wie viel du schon hast.", en = "Shopping list: The small list shows the amount before the name and in the tooltip how much is left to buy and how much you have.", go = "professions" },
-      },
-      fixed = {
-        { de = "Berufsroute: Die Skill-Bereiche stehen immer ganz da, nicht mehr gekürzt wie \"100-...\".", en = "Profession route: Skill ranges are always shown in full, no longer cut like \"100-...\".", go = "professionroute" },
       },
     },
   },

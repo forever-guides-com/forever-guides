@@ -218,8 +218,7 @@ local function chatLines()
       groups[#groups + 1] = id
     end
   end
-  local wrapped, windows = CB.WrappedCount()
-  local others, skins = CB.OtherAddons(), CB.Skins()
+  local others = CB.OtherAddons()
   local seen = CB.Seen()
   local hint = (s.chatBadge ~= true and CB.Listening())
       and " | hint: receiving is on but the display switch is off, so no add-on logo is shown"
@@ -237,16 +236,13 @@ local function chatLines()
       hint
     ),
     string.format(
-      "chat windows: wrapped=%d of %d | groups=%s | other chat addons=%s allowed=%s | skins=%s rewraps=%d",
-      wrapped,
-      windows,
+      "chat filter: registered=%s | groups=%s | other chat addons=%s allowed=%s",
+      yes(CB.Registered()),
       table.concat(groups, ","),
       #others > 0 and table.concat(others, ",") or "none",
-      yes(s.chatBadgeOtherAddons == true),
-      #skins > 0 and table.concat(skins, ",") or "none",
-      CB.Rewraps()
+      yes(s.chatBadgeOtherAddons == true)
     ),
-    string.format("chat lines: through the wrapper=%d badged=%d secret=%d", seen.lines, seen.badged, seen.secret),
+    string.format("chat lines: through the filter=%d badged=%d secret=%d", seen.lines, seen.badged, seen.secret),
     string.format(
       "crest: count=%d receive=%s local=%s list=%d register=%d local index=%d",
       ns.CrestLogic.CleanCount(s.chatCrestCount),
@@ -261,7 +257,7 @@ local function chatLines()
 end
 
 -- Why the last chat lines got a logo or none, newest first, at most TRACE_LINES lines: chat group, the first two
--- letters and the length of the name ("+realm" when the link carries a realm) and the result of the lookup. No
+-- letters and the length of the name ("+realm" when it carries a realm) and the result of the lookup. No
 -- text of a message and no full name.
 local TRACE_LINES = 8
 local function traceLines()
@@ -273,7 +269,7 @@ local function traceLines()
     out[#out + 1] = "why: " .. line
   end
   if #out == 0 then
-    out[1] = "why: no chat line went through the wrapper yet"
+    out[1] = "why: no chat line went through the filter yet"
   end
   return out
 end

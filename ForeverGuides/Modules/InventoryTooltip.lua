@@ -50,6 +50,13 @@ local function dropPrices()
   priceCache, priceCount = {}, 0
 end
 
+-- Crafting block of pattern items per item, same lifetime rules.
+local craftCache, craftCount = {}, 0
+
+local function dropCraft()
+  craftCache, craftCount = {}, 0
+end
+
 -- All characters with their key, hidden flag and faction; the current one is always in.
 local function characters()
   if cache then
@@ -77,9 +84,16 @@ end
 ns.On("FG_ROSTER_CHANGED", function()
   cache = nil
   dropLines()
+  dropCraft()
 end)
 
-ns.On("FG_PRICES_UPDATED", dropPrices)
+ns.On("FG_PRICES_UPDATED", function()
+  dropPrices()
+  dropCraft()
+end)
+ns.On("FG_RECIPES_CHANGED", dropCraft)
+-- A negative answer from before the recipe package loaded must not hide the block for the cache time.
+ns.On("FG_RECIPE_DATA_LOADED", dropCraft)
 
 -- The options that shape the text and the language.
 ns.On("FG_SETTING_CHANGED", function(_, path)
@@ -88,6 +102,7 @@ ns.On("FG_SETTING_CHANGED", function(_, path)
   end
   if type(path) == "string" and (path:find("^settings%.priceDb") or path == "settings.locale") then
     dropPrices()
+    dropCraft()
   end
 end)
 
@@ -175,11 +190,23 @@ ns.AddLocale("enUS", {
   ["tip.brand"] = "Forever Guides",
   ["tip.block"] = "%s · %s",
   ["tip.crafters"] = "Crafters",
+  ["tip.craft"] = "Crafting",
+  ["tip.craftMats"] = "Materials (auction/vendor)",
+  ["tip.craftSell"] = "Finished at auction",
+  ["tip.craftProfit"] = "Profit after fee",
+  ["tip.craftPartial"] = "~ A material has no price, the cost is a lower bound.",
+  ["tip.craftStale"] = "~ A price is older than the age limit.",
 })
 ns.AddLocale("deDE", {
   ["tip.brand"] = "Forever Guides",
   ["tip.block"] = "%s · %s",
   ["tip.crafters"] = "Hersteller",
+  ["tip.craft"] = "Herstellung",
+  ["tip.craftMats"] = "Material (AH/Händler)",
+  ["tip.craftSell"] = "Fertig im AH",
+  ["tip.craftProfit"] = "Gewinn nach Gebühr",
+  ["tip.craftPartial"] = "~ Für ein Material gibt es keinen Preis, die Kosten sind eine Untergrenze.",
+  ["tip.craftStale"] = "~ Ein Preis ist älter als die Altersgrenze.",
 })
 
 local GOLD = { 1, 0.82, 0 }
@@ -300,6 +327,74 @@ function T.PriceLines(itemId, stack)
   return lines
 end
 
+function T.CraftEnabled()
+  local settings = type(ns.db) == "table" and ns.db.settings
+  local p = type(settings) == "table" and settings.priceDb
+  return not (type(p) == "table" and p.craftTip == false)
+end
+
+-- What a pattern item (plan, pattern, recipe, formula) teaches or what recipe makes a crafted item:
+-- { recipe, profit } with the result of RecipeProfitLogic.Profit, nil for any other item, while the recipe data is not loaded or while the block
+-- is switched off. The table is cached, callers must not change it.
+function T.CraftInfo(itemId)
+  local access = ns.RecipeAccess
+  if not T.CraftEnabled() or not (access and access.ByPattern and ns.ProfessionPlan) then
+    return nil
+  end
+  local now = Roster.Now()
+  local hit = craftCache[itemId]
+  if hit and now >= hit.at and now - hit.at < CACHE_SECONDS then
+    return hit.info or nil
+  end
+  local ok, info = pcall(function()
+    local found = access.ByPattern(itemId)
+    if not found and access.LoadedProducers then
+      local made = access.LoadedProducers(itemId)
+      found = made and made[1]
+    end
+    if not found then
+      return nil
+    end
+    return { recipe = found.recipe, profit = ns.RecipeProfitLogic.Profit(found.recipe, ns.ProfessionPlan.ProfitEnv()) }
+  end)
+  if not ok then
+    ns.Log.warn("craft lines failed: %s", tostring(info))
+    info = nil
+  end
+  if craftCount >= CACHE_MAX then
+    dropCraft()
+  end
+  if not craftCache[itemId] then
+    craftCount = craftCount + 1
+  end
+  craftCache[itemId] = { at = now, info = info or false }
+  return info
+end
+
+local function craftBlock(tooltip, info)
+  local L, CL = ns.L, ns.CostLogic
+  local pr = info.profit
+  local function money(c)
+    return CL.Format(c) or "0"
+  end
+  local function kv(label, value, r, g, b)
+    row(tooltip, { left = label, right = value, text = label .. ": " .. value }, r, g, b)
+  end
+  header(tooltip, L["tip.craft"])
+  kv(L["tip.craftMats"], money(pr.mats) .. (pr.missing > 0 and " ~" or ""), LABEL, LABEL, LABEL)
+  if pr.sell then
+    kv(L["tip.craftSell"], money(pr.sell), LABEL, LABEL, LABEL)
+    local good = pr.profit >= 0
+    local signed = ns.RecipeProfitLogic.Signed(pr.profit) .. (pr.confidence == "ok" and "" or " ~")
+    kv(L["tip.craftProfit"], signed, good and 0.4 or 1, good and 0.85 or 0.4, 0.4)
+  end
+  if pr.confidence == "partial" then
+    note(tooltip, L["tip.craftPartial"])
+  elseif pr.confidence == "stale" then
+    note(tooltip, L["tip.craftStale"])
+  end
+end
+
 local MUTED_PRICE = { hint = true, old = true, neutralOnly = true, legacyOnly = true }
 
 -- Adds a blank line and each block to the tooltip: the owners first, the price below. data is the
@@ -377,6 +472,11 @@ function T.Append(tooltip, itemId, data)
         row(tooltip, line, LABEL, LABEL, LABEL)
       end
     end
+    added = true
+  end
+  local craft = T.CraftInfo(itemId)
+  if craft then
+    craftBlock(tooltip, craft)
     added = true
   end
   return added

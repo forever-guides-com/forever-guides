@@ -28,6 +28,8 @@ PL.PARTIAL_REPLACE = 7200
 PL.SCAN_TIMEOUT = 30
 -- Rows of one browse event that are read at most.
 PL.MAX_PASSIVE_ROWS = 1000
+-- Item classes (weapon, armor) whose item level tells variants of one item id apart.
+PL.GEAR_CLASSES = { [2] = true, [4] = true }
 -- Rows of one page of the classic auction list, and the pages a sell-slot query reads at most.
 PL.PAGE_SIZE = 50
 PL.MAX_QUERY_PAGES = 10
@@ -145,8 +147,10 @@ function PL.Valid(entry)
   return type(entry) == "table" and positiveInt(entry.mn) and finite(entry.tn) and entry.tn > 0
 end
 
--- The lowest price seen passively (browse, search). Keeps median, highest and their time. An older
--- sighting never replaces a newer lowest price. Returns true when the entry is new.
+-- The lowest price seen passively (browse, search): a newer sample replaces the lowest price, higher or
+-- lower. An older sighting never replaces a newer one. Median and highest of an older complete
+-- observation only stay while the lowest price is the same, otherwise they no longer describe the
+-- market and are dropped until the next complete observation. Returns true when the entry is new.
 function PL.Passive(items, itemId, price, now)
   local e = items[itemId]
   if not PL.Valid(e) then
@@ -154,9 +158,41 @@ function PL.Passive(items, itemId, price, now)
     return true
   end
   if now >= e.tn then
+    if e.mn ~= price then
+      e.md, e.mx, e.ts = nil, nil, nil
+    end
     e.mn, e.tn = price, now
   end
   return false
+end
+
+-- min, median, max of rows { price, qty } where every unit counts once (a commodity list holds one row per
+-- price level). The median of an even number of units is the mean of the two middle units, rounded.
+-- Rows without a finite price or a whole quantity of 1 or more are ignored; nil when none is left.
+function PL.AggregateWeighted(rows)
+  local list, total = {}, 0
+  for _, r in ipairs(type(rows) == "table" and rows or {}) do
+    if type(r) == "table" and finite(r.price) and r.price > 0 and positiveInt(r.qty) then
+      list[#list + 1] = { price = r.price, qty = r.qty }
+      total = total + r.qty
+    end
+  end
+  if total == 0 then
+    return nil
+  end
+  table.sort(list, function(a, b)
+    return a.price < b.price
+  end)
+  local function unit(k)
+    for _, r in ipairs(list) do
+      k = k - r.qty
+      if k <= 0 then
+        return r.price
+      end
+    end
+  end
+  local median = total % 2 == 1 and unit((total + 1) / 2) or round((unit(total / 2) + unit(total / 2 + 1)) / 2)
+  return list[1].price, median, list[#list].price
 end
 
 -- Merge rule of the live capture (browse pages, search pages, sell-slot query). A complete snapshot of
@@ -482,10 +518,13 @@ end
 -- Browse -------------------------------------------------------------------------------------------
 
 -- The item id of an item key when it stands for one plain item: no suffix, no battle pet, no item
--- level (gear carries one). Gear prices are not recorded from browse and search results, a variant
--- would pass off as the base item. A missing field counts as 0; a field that is there and not
--- readable rejects the key. `readable` (optional) is the caller's stricter test of a number.
-function PL.PlainItemId(key, readable)
+-- level (gear carries one). Gear counts as plain only at the base item level of its id (baseLevelOf,
+-- optional, nil when unknown); any other level is an upgraded or scaled variant and would pass off as
+-- the base item. A missing field counts as 0; a field that is there and not
+-- readable rejects the key. `readable` (optional) is the caller's stricter test of a number. classOf
+-- (optional) answers the item class of an id: only weapons and armor come in item level variants, so
+-- the key of any other class (a recipe carries an item level) stays plain.
+function PL.PlainItemId(key, readable, classOf, baseLevelOf)
   readable = readable or finite
   if type(key) ~= "table" or not readable(key.itemID) or not positiveInt(key.itemID) then
     return nil
@@ -493,7 +532,13 @@ function PL.PlainItemId(key, readable)
   for _, field in ipairs({ "itemSuffix", "battlePetSpeciesID", "itemLevel" }) do
     local v = key[field]
     if v ~= nil and not (readable(v) and v == 0) then
-      return nil
+      local class = field == "itemLevel" and readable(v) and classOf and classOf(key.itemID) or nil
+      local plainClass = type(class) == "number" and not PL.GEAR_CLASSES[class]
+      local base = field == "itemLevel" and class and baseLevelOf and baseLevelOf(key.itemID) or nil
+      local atBase = type(base) == "number" and base > 0 and v == base
+      if not (plainClass or atBase) then
+        return nil
+      end
     end
   end
   return key.itemID
@@ -501,12 +546,12 @@ end
 
 -- itemId, price of one browse result row (minPrice is the lowest unit price), nil when the row is
 -- not a plain item or has no readable price.
-function PL.BrowseRow(row, readable)
+function PL.BrowseRow(row, readable, classOf, baseLevelOf)
   readable = readable or finite
   if type(row) ~= "table" then
     return nil
   end
-  local id = PL.PlainItemId(row.itemKey, readable)
+  local id = PL.PlainItemId(row.itemKey, readable, classOf, baseLevelOf)
   local price = row.minPrice
   if id and readable(price) and price >= 1 then
     return id, round(price)

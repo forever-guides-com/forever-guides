@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.1
+
+### Added
+
+- Professions: Each recipe shows its auction house profit after the 5% fee and material cost. Sort by profit, margin, name or skill.
+- Professions: The Auction math block of a recipe shows sale price, fee, cost per reagent, profit and margin with the age of the prices.
+- Tooltip: Recipe items and crafted items show material cost, the auction price of the finished item and profit. Can be switched off in the auction house settings.
+- Auction prices: A summary scan reads the lowest price of every item without a wait.
+
+### Changed
+
+- Auction prices: The scan button now runs the summary scan by default. The full scan with median and highest price (every 15 minutes) stays available through a second button and a setting.
+- Professions: The header and filters stay in place, the recipe list and the details scroll on their own.
+- Chat: The Forever logo now sits in front of the message text.
+
+### Fixed
+
+- Battlegrounds: The "players joined the battle" line no longer repeats endlessly and the error flood on joining is gone.
+- Auction prices: Searching for an item or putting it into the sell slot updates its lowest, median and highest price, including weapons, armor and recipes.
+- Auction prices: A newer search price replaces an older one even when it is higher.
+- Auction prices: The addon no longer modifies the auction house interface of the game.
+
 ## 1.2.0
 
 ### Added

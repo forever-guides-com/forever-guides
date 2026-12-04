@@ -51,14 +51,11 @@ function Hooks.Facts()
   if editParent then
     facts.editInFrame = editParent == first
   end
-  local badge = FG.ChatBadge
-  local ours = badge and badge.Wrapped
   if
     type(first) == "table"
     and type(second) == "table"
     and type(first.AddMessage) == "function"
     and type(second.AddMessage) == "function"
-    and not (ours and (ours(first) or ours(second)))
   then
     facts.differs = first.AddMessage ~= second.AddMessage
   end

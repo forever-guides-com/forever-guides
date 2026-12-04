@@ -130,12 +130,12 @@ function PP.FreshMin(item)
 end
 
 -- Cheapest unconditional vendor price per single item for the player's faction.
-local function vendorPrice(item)
+local function vendorPrice(item, noLoad)
   local vs, vl = ns.VendorSource, ns.VendorLogic
   if not (vs and vl) then
     return nil
   end
-  local ok, sellers = pcall(vs.Sellers, item, true)
+  local ok, sellers = pcall(vs.Sellers, item, not noLoad)
   if not ok then
     return nil
   end
@@ -165,6 +165,46 @@ end
 -- Pieces one craft of the recipe makes.
 PP.Yield = yieldOf
 
+-- Price functions of the recipe profit (RecipeProfitLogic): the same rules as the route (fresh prices,
+-- own house first, the cheaper of auction and vendor), plus the age of the entry that was used. The
+-- snapshot of the scans is taken once per call, so build a new env after prices changed.
+function PP.ProfitEnv()
+  local sc = scans()
+  local memo = {}
+  -- The vendor data is a load-on-demand package: not loaded in combat.
+  local combat = type(InCombatLockdown) == "function" and InCombatLockdown() == true
+  local function priced(item, median)
+    local key = median and item or -item
+    local hit = memo[key]
+    if hit == nil then
+      local unit = auctionPrice(sc, item, median)
+      if unit then
+        local info = S.PriceInfo(item)
+        hit = { unit, info and info.age, info and info.old == true }
+      else
+        hit = false
+      end
+      memo[key] = hit
+    end
+    if hit then
+      return hit[1], hit[2], hit[3]
+    end
+  end
+  return {
+    price = function(item)
+      return priced(item, true)
+    end,
+    sellPrice = function(item)
+      return priced(item, false)
+    end,
+    vendorPrice = function(item)
+      return vendorPrice(item, combat)
+    end,
+    yieldOf = yieldOf,
+    vendorSellOf = PP.VendorSell,
+  }
+end
+
 -- Vendor sell value of one craft in copper: the extras (per item times yield), else the client item info.
 local function sellValue(spell, item)
   local e = extrasOf(spell)
@@ -182,6 +222,11 @@ local function sellValue(spell, item)
     end
   end
   return 0
+end
+
+-- Vendor sell value of one craft in copper (0 without data).
+PP.VendorSell = function(spell)
+  return sellValue(spell, nil)
 end
 
 -- Trainer cost of a profession recipe: the captured price, else an estimate.

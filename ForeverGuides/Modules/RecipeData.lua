@@ -41,6 +41,9 @@ local function load()
   end
   attempted = true
   loaded = ns.LoadPackage(D.ADDON) == true
+  if loaded then
+    ns.Emit("FG_RECIPE_DATA_LOADED")
+  end
   return loaded
 end
 
@@ -83,6 +86,64 @@ function D.Producers(itemId, slug, skipSpell)
   return ns.RecipeLogic.PickProducers(producers[itemId], slug, skipSpell)
 end
 
+-- Like Producers, but only over the professions whose data is already loaded: it never loads the add-on
+-- and the index is rebuilt when another profession shows up. Returns the entries or nil.
+local seen, seenCount
+function D.LoadedProducers(itemId)
+  local count = 0
+  for _, s in ipairs(ns.ProfessionRouteLogic.SLUGS) do
+    count = count + (entry(s) and 1 or 0)
+  end
+  if count == 0 then
+    return nil
+  end
+  if not seen or seenCount ~= count then
+    local sources = {}
+    for _, s in ipairs(ns.ProfessionRouteLogic.SLUGS) do
+      local data, list
+      if entry(s) then
+        data, list = D.Get(s)
+      end
+      if data then
+        sources[#sources + 1] = { slug = s, data = data, list = list }
+      end
+    end
+    seen, seenCount = ns.RecipeLogic.IndexProducers(sources), count
+  end
+  return ns.RecipeLogic.PickProducers(seen[itemId])
+end
+
+-- Which recipe a pattern item (plan, pattern, recipe, formula) teaches, over the professions whose data is
+-- already loaded (it never loads the add-on). One pattern may teach several recipes: the first one in
+-- profession order and list order counts, so the answer is stable. Returns { slug, recipe }, nil without one.
+local patterns, patternSlugs
+function D.ByPattern(itemId)
+  local count = 0
+  for _, s in ipairs(ns.ProfessionRouteLogic.SLUGS) do
+    count = count + (entry(s) and 1 or 0)
+  end
+  if count == 0 then
+    return nil
+  end
+  if not patterns or patternSlugs ~= count then
+    patterns, patternSlugs = {}, count
+    for _, s in ipairs(ns.ProfessionRouteLogic.SLUGS) do
+      local data, list
+      if entry(s) then
+        data, list = D.Get(s)
+      end
+      for _, r in ipairs(data and list or {}) do
+        for _, id in ipairs(type(r.pat) == "table" and r.pat or {}) do
+          if type(id) == "number" and not patterns[id] then
+            patterns[id] = { slug = s, recipe = r }
+          end
+        end
+      end
+    end
+  end
+  return patterns[itemId]
+end
+
 -- The hint text for a status other than "ok".
 function D.Hint(status)
   return ns.L[status == D.STATUS.missing and "recipes.missing" or "recipes.noData"]
@@ -93,7 +154,57 @@ function D.Reset()
   attempted, loaded = false, false
   cache = {}
   producers = nil
+  seen, seenCount = nil, nil
+  patterns, patternSlugs = nil, nil
 end
+
+-- Opening the auction house loads the data out of combat, so the recipe tooltips are ready by the time the
+-- player hovers a pattern. One attempt per session like every other load.
+ns.On("AUCTION_HOUSE_SHOW", function()
+  if not (type(InCombatLockdown) == "function" and InCombatLockdown() == true) then
+    load()
+  end
+end)
+
+-- The crafting block of item tooltips needs the data without a profession page or auction house visit, so it is
+-- loaded a few seconds after login (out of combat, one attempt) and when the block is switched on later.
+local LOGIN_DELAY = 5
+
+local function inCombat()
+  return type(InCombatLockdown) == "function" and InCombatLockdown() == true
+end
+
+local waitingForRegen = false
+local function loadForTooltip()
+  local tip = ns.InventoryTooltip
+  if not (tip and tip.CraftEnabled and tip.CraftEnabled()) then
+    return
+  end
+  if inCombat() then
+    waitingForRegen = true
+    return
+  end
+  load()
+end
+
+ns.On("PLAYER_LOGIN", function()
+  if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+    C_Timer.After(LOGIN_DELAY, loadForTooltip)
+  end
+end)
+
+ns.On("PLAYER_REGEN_ENABLED", function()
+  if waitingForRegen then
+    waitingForRegen = false
+    loadForTooltip()
+  end
+end)
+
+ns.On("FG_SETTING_CHANGED", function(_, path)
+  if path == "settings.priceDb.craftTip" or path == "settings.priceDb" then
+    loadForTooltip()
+  end
+end)
 
 -- The package banner switched the add-on on: ask again, the old "missing" answer is out of date.
 ns.On("FG_PACKAGE_CHANGED", function(_, name)

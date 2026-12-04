@@ -11,7 +11,7 @@ ns.ChatBadgeSettings = S
 
 ns.AddLocale("enUS", {
   ["chatbadge.heading"] = "Logo in chat",
-  ["chatbadge.hint"] = "Logo before the names of players who want to be recognized.\nOnly on your screen, nothing is sent.",
+  ["chatbadge.hint"] = "Logo in front of the messages of players who want to be recognized.\nOnly on your screen, nothing is sent.",
   ["chatbadge.show"] = "See logos of others",
   ["chatbadge.show.tip"] = "Logo for group and guild members who allowed it.",
   ["chatbadge.showIn"] = "See logos in chat",
@@ -65,11 +65,10 @@ ns.AddLocale("enUS", {
   ["chatbadge.status.localUnread"] = "The local recognition has not read your guild yet. The game sends the roster a few seconds after login, then the symbols appear.",
   ["chatbadge.status.localNoGuild"] = "The local recognition found no guild: your game names none, or its name is hidden right now. Communities still work.",
   ["chatbadge.status.channelsOff"] = 'No logo in chat lines of: %s (see "Chats with logo").',
-  ["chatbadge.status.skin"] = "%s draws the chat in its own window. The logo needs this addon to sit in front of it, which happens on its own a few seconds after login. If it is missing there, send the lines of /fg diag chat.",
 })
 ns.AddLocale("deDE", {
   ["chatbadge.heading"] = "Logo im Chat",
-  ["chatbadge.hint"] = "Logo vor den Namen von Spielern, die erkannt werden wollen.\nNur auf deinem Bildschirm, es wird nichts gesendet.",
+  ["chatbadge.hint"] = "Logo vor den Nachrichten von Spielern, die erkannt werden wollen.\nNur auf deinem Bildschirm, es wird nichts gesendet.",
   ["chatbadge.show"] = "Logos anderer sehen",
   ["chatbadge.show.tip"] = "Logo für Gruppe und Gilde, wenn erlaubt.",
   ["chatbadge.showIn"] = "Logos im Chat sehen",
@@ -109,11 +108,11 @@ ns.AddLocale("deDE", {
   ["chatbadge.locked"] = "Gesperrter Chat in Begegnungen: dort kein Logo.",
   ["chatbadge.off"] = "Chat-Logo nach %d Fehlern ausgeschaltet.",
   ["chatbadge.status"] = "Status",
-  ["chatbadge.limits"] = 'Wer ein Logo bekommt: nur Spieler deiner Gruppe oder Gilde, die ihr Logo teilen und deren Nachricht du schon gehört hast. Nie: Fremde in Sagen, Rufen und öffentlichen Kanälen, System- und Beutezeilen, deine eigenen Zeilen (außer eingeschaltet) und Flüstern (außer eingeschaltet). Die lokale Erkennung („Logos auch ohne Addon erkennen“) liest Namen aus deiner Gildenliste, deinen Communitys und die Gilde gesehener Spieler und sendet nichts.',
+  ["chatbadge.limits"] = "Wer ein Logo bekommt: nur Spieler deiner Gruppe oder Gilde, die ihr Logo teilen und deren Nachricht du schon gehört hast. Nie: Fremde in Sagen, Rufen und öffentlichen Kanälen, System- und Beutezeilen, deine eigenen Zeilen (außer eingeschaltet) und Flüstern (außer eingeschaltet). Die lokale Erkennung („Logos auch ohne Addon erkennen“) liest Namen aus deiner Gildenliste, deinen Communitys und die Gilde gesehener Spieler und sendet nichts.",
   ["chatbadge.status.off"] = "Das Chat-Logo wurde nach Fehlern ausgeschaltet. Schalte es wieder ein, um es erneut zu versuchen.",
-  ["chatbadge.status.switchOff"] = 'Du empfängst Logos, doch „Logos anderer sehen“ ist ausgeschaltet, deshalb erscheint kein Addon-Logo. Schalte es ein, um sie zu sehen.',
-  ["chatbadge.status.idle"] = 'Nichts ist eingeschaltet, deshalb erscheint kein Logo. Schalte „Logos anderer sehen“ oder die Gilden- und Community-Logos ein.',
-  ["chatbadge.status.other"] = 'Solange %s den Chat formatiert, erscheint kein Logo. Erlaube es unten mit „Trotzdem nutzen“.',
+  ["chatbadge.status.switchOff"] = "Du empfängst Logos, doch „Logos anderer sehen“ ist ausgeschaltet, deshalb erscheint kein Addon-Logo. Schalte es ein, um sie zu sehen.",
+  ["chatbadge.status.idle"] = "Nichts ist eingeschaltet, deshalb erscheint kein Logo. Schalte „Logos anderer sehen“ oder die Gilden- und Community-Logos ein.",
+  ["chatbadge.status.other"] = "Solange %s den Chat formatiert, erscheint kein Logo. Erlaube es unten mit „Trotzdem nutzen“.",
   ["chatbadge.status.heard"] = "Bisher gehörte Addon-Nutzer: %d. Sie erscheinen, sobald sie teilen: wenn jemand deiner Gruppe beitritt, wenn ein Gildenmitglied online kommt, sonst etwa alle 30 bis 40 Minuten.",
   ["chatbadge.status.noSend"] = "Du teilst dein eigenes Logo noch nicht, deshalb sehen andere es nicht. Schalte Senden für Anwesenheit (Gruppe oder Gilde) in der Liste oben ein.",
   ["chatbadge.status.noCount"] = "Gilden- und Community-Logos sind aus (Weitere Logos je Zeile: Keine).",
@@ -122,8 +121,7 @@ ns.AddLocale("deDE", {
   ["chatbadge.status.emptyLocal"] = "Die Logoliste des Addons ist leer. Bei Spielern ohne Addon siehst du ein neutrales Symbol (ein Schild für eine Gilde, zwei Figuren für eine Community) mit dem Namen aus deinem Spiel, dazu das Wappen deiner eigenen Gilde, wenn dein Spiel es hergibt. Spieler mit Addon zeigen, was sie teilen, und dieses Symbol, wenn sie kein Gilden- oder Community-Logo teilen.",
   ["chatbadge.status.localUnread"] = "Die lokale Erkennung hat deine Gilde noch nicht gelesen. Das Spiel schickt die Mitgliederliste einige Sekunden nach dem Login, danach erscheinen die Symbole.",
   ["chatbadge.status.localNoGuild"] = "Die lokale Erkennung hat keine Gilde gefunden: Dein Spiel nennt keine oder der Name ist gerade verborgen. Communitys funktionieren weiter.",
-  ["chatbadge.status.channelsOff"] = 'Kein Logo in Chatzeilen von: %s (siehe „Chats mit Logo“).',
-  ["chatbadge.status.skin"] = "%s zeichnet den Chat in einem eigenen Fenster. Das Logo braucht dieses Addon davor, das geschieht einige Sekunden nach dem Login von selbst. Fehlt es dort, sende die Zeilen von /fg diag chat.",
+  ["chatbadge.status.channelsOff"] = "Kein Logo in Chatzeilen von: %s (siehe „Chats mit Logo“).",
 })
 
 -- Everything that repaints when a setting or the consent changes.
@@ -182,7 +180,7 @@ end
 function S.PreviewLine()
   local name = L["chatbadge.sample.name"]
   local badge = PL.Badge(name, CB.Style(), CBL.Height(get("chatBadgeSize"), nil))
-  return (badge ~= "" and badge .. " " or "") .. "[" .. name .. "]: " .. L["chatbadge.sample.text"]
+  return "[" .. name .. "]: " .. (badge ~= "" and badge .. " " or "") .. L["chatbadge.sample.text"]
 end
 
 -- The reasons why nothing (or little) shows, one line each, from the live settings and the register.
