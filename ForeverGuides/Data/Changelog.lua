@@ -5,7 +5,18 @@ ns.Data.Changelog = {
   v = 1,
   versions = {
     {
+      version = "1.2.3",
+      highlights = {
+        { head = { de = "Kompakteres Berufe-Fenster", en = "A more compact profession window" }, text = { de = "Kopf, Filter und Rezeptdetails brauchen weniger Platz, Materialien hinzufügen steht direkt unter dem Rezeptnamen.", en = "Header, filters and recipe details take less room, and adding materials sits right under the recipe name." }, go = "professions" },
+      },
+      changed = {
+        { de = "Berufe: Der Name des Rezepts steht in der Farbe seiner Qualität, Materialien hinzufügen sitzt kompakt neben der Menge.", en = "Professions: The recipe name takes the color of its quality, and adding materials sits compactly next to the amount.", go = "professions" },
+        { de = "Berufe: Der Kopf der Seite ist kompakter, Material in Einkaufsliste steht direkt unter dem Rezeptnamen und Materialien und AH-Rechnung stehen im breiten Fenster nebeneinander.", en = "Professions: The page head is more compact, the shopping list button sits right under the recipe name, and reagents and auction math sit side by side in a wide window.", go = "professions" },
+      },
+    },
+    {
       version = "1.2.2",
+      date = "2026-12-04",
       highlights = {
         { head = { de = "Berufe", en = "Professions" }, text = { de = "Die Details zum gewählten Rezept erscheinen wieder rechts neben der Liste.", en = "The details of the selected recipe show again next to the list." }, go = "professions" },
       },
@@ -239,29 +250,6 @@ ns.Data.Changelog = {
       },
       fixed = {
         { de = "Stufen-Übersicht: Ränge, die es in Forever nicht mehr gibt, sind entfernt, etwa Mehrfachschuss und Skorpidstich (Jäger), Elunes Anmut (Priester), Rasende Regeneration (Druide) und Fluch der Schatten (Hexenmeister).", en = "Level overview: Ranks that no longer exist in Forever are gone, for example Multi-Shot and Scorpid Sting (Hunter), Elune's Grace (Priest), Frenzied Regeneration (Druid) and Curse of Shadow (Warlock).", go = "levels" },
-      },
-    },
-    {
-      version = "0.10.0",
-      date = "2026-11-16",
-      highlights = {
-        { head = { de = "Alternativen in der Berufsroute", en = "Alternatives in the profession route" }, text = { de = "Material sparende Wege stehen in einem zugeklappten Bereich unter der Hauptroute.", en = "Ways that save materials sit in a collapsed area below the main route." } },
-        { head = { de = "Rezeptquellen", en = "Recipe sources" }, text = { de = "Rezepte, die man nicht beim Lehrer lernt, zeigen ihre Herkunft mit Symbol, Tooltip und Filter.", en = "Recipes you do not learn at a trainer show their source with a marker, tooltip and filter." } },
-      },
-      added = {
-        { de = "Berufsroute: Alternativen stehen in einem zugeklappten Bereich unter der Hauptroute, zum Beispiel Wege, die Material sparen. Sie kommen nicht auf die Einkaufsliste.", en = "Profession route: Alternatives sit in a collapsed area below the main route, for example ways that save materials. They do not go on the shopping list.", go = "professionroute" },
-        { de = "Berufe: Rezepte, die man nicht beim Lehrer lernt, zeigen ein Symbol mit ihrer Herkunft: Händler, Gunst, Ruf, Gegnerbeute, Weltdrop, Quest, Objekt oder Dungeon.", en = "Professions: Recipes you do not learn at a trainer show a marker with their source: vendor, favor, reputation, creature drop, world drop, quest, object or dungeon.", go = "professions" },
-        { de = "Berufe: Der Tooltip des Symbols nennt NPC und Ort je Fraktion, Preis, Rufstufe, Quest, Gegner mit Droprate oder den Stufenbereich eines Weltdrops.", en = "Professions: The tooltip of the marker names NPC and place per faction, the price, the needed standing, the quest, the dropping creatures with their drop rate or the level range of a world drop.", go = "professions" },
-        { de = "Berufe: Ein Filter zeigt nur die Rezepte einer Herkunft.", en = "Professions: A filter shows only the recipes of one source.", go = "professions" },
-      },
-      changed = {
-        { de = "Berufsrouten: Neue Routen für alle zwölf Berufe, jeder Schritt gegen die aktuellen Spieldaten geprüft.", en = "Profession routes: New routes for all twelve professions, every step checked against the current game data.", go = "professionroute" },
-        { de = "Ingenieurskunst: Schweres Sprengpulver läuft nur noch bis 140, danach übernimmt Surrendes bronzenes Dingsda bis 150.", en = "Engineering: Heavy Blasting Powder now runs to 140 only, then Whirring Bronze Gizmo takes over to 150.", go = "professionroute" },
-        { de = "Berufe: Die Muster der beiden Zentauren-Rüstmeister in Desolace zeigen Rufstufe und Preis je Händler.", en = "Professions: The patterns of the two centaur quartermasters in Desolace show standing and price for each seller.", go = "professions" },
-      },
-      fixed = {
-        { de = "Berufe: Das ausgewählte Rezept bleibt nach einem Reload ausgewählt, wie der Beruf.", en = "Professions: The selected recipe stays selected after a reload, like the profession.", go = "professions" },
-        { de = "Berufe: Preise in Items erscheinen jetzt im Tooltip des Rezepts.", en = "Professions: Prices paid in items now show in the recipe tooltip.", go = "professions" },
       },
     },
   },

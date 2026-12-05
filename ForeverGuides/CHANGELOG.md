@@ -4,6 +4,13 @@ All notable changes to Forever Guides are documented in this file, and the forma
 
 Versions follow major.minor.patch.
 
+## [1.2.3] - 2026-12-05
+
+### Changed
+
+- Professions: The recipe name takes the color of its quality, and adding materials sits compactly next to the amount.
+- Professions: The page head is more compact, the shopping list button sits right under the recipe name, and reagents and auction math sit side by side in a wide window.
+
 ## [1.2.2] - 2026-12-04
 
 ### Fixed
@@ -915,6 +922,7 @@ Versions follow major.minor.patch.
 - The addon makes no network connections. It only reads and writes game data and the saved variables of your account.
 - The gathering spots feature changes graphics settings of the game while it is on. You can switch it off at any time, and the original settings are restored.
 
+[1.2.3]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/forever-guides-com/forever-guides/compare/v1.1.1...v1.2.0

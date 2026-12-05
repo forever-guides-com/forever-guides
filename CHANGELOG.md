@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.3
+
+### Changed
+
+- Professions: The recipe name takes the color of its quality, and adding materials sits compactly next to the amount.
+- Professions: The page head is more compact, the shopping list button sits right under the recipe name, and reagents and auction math sit side by side in a wide window.
+
 ## 1.2.2
 
 ### Fixed

@@ -14,7 +14,8 @@ local P = {}
 ns.RecipePage = P
 
 local CONTROL_GAP = 12
-local ROW_GAP = 8
+local ROW_GAP = 6
+local HEAD_TEXT_MIN = 180 -- title column width the head keeps before its buttons wrap below
 local DROPDOWN_W, SEARCH_W, SOURCE_W, TOGGLE_W, SKILL_W = 220, 200, 150, 190, 380
 local STRIP_H = 10
 local PROFESSION_ICON = {
@@ -35,8 +36,9 @@ local WIDE = 560
 local SHARE_SIZE = 20
 local ORIGIN_SIZE = 14
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
-local ADD_H, ADD_QTY_W = 24, 60
-local FIN_QTY_W = 44 -- amount field of the "add finished item" button
+local ADD_H = 24
+local CARDS_MIN = 300 -- narrowest card of the reagent and profit row
+local FIN_QTY_W = 44 -- amount field of the add rows
 local SMALL_W = 160 -- the button of the small shopping list
 local SORT_W = 150
 local SPLIT_MIN = 300
@@ -144,6 +146,8 @@ ns.AddLocale("enUS", {
   ["recipes.addQty"] = "Amount",
   ["recipes.addInvalid"] = "Enter a whole amount from 1 to 9999.",
   ["recipes.addFinished"] = "Add finished",
+  ["recipes.addMats"] = "Add materials",
+  ["recipes.addPick"] = "Add",
   ["recipes.addedMats"] = "%s: %d materials added to the shopping list.",
   ["recipes.addFinishedTitle"] = "Add finished item to shopping list",
   ["recipes.card.details"] = "Details",
@@ -274,6 +278,8 @@ ns.AddLocale("deDE", {
   ["recipes.addQty"] = "Menge",
   ["recipes.addInvalid"] = "Gib eine ganze Menge von 1 bis 9999 ein.",
   ["recipes.addFinished"] = "Fertig hinzufügen",
+  ["recipes.addMats"] = "Materialien hinzufügen",
+  ["recipes.addPick"] = "Hinzufügen",
   ["recipes.addedMats"] = "%s: %d Materialien zur Einkaufsliste hinzugefügt.",
   ["recipes.addFinishedTitle"] = "Fertiges Item zur Einkaufsliste hinzufügen",
   ["recipes.card.details"] = "Details",
@@ -643,6 +649,50 @@ local function newDetail(parent)
   )
   ns.Focus.register(d.nameButton, function() end)
   d.hint = W.Text(d, { key = "recipes.linkHint", role = "micro", color = "textMuted", wrap = true })
+  -- Next to the name of the item the recipe makes: buy it finished instead of crafting it.
+  d.finished = CreateFrame("Frame", nil, d)
+  d.finished.qty = newAmountField(d.finished, FIN_QTY_W, function()
+    d:AddFinished()
+  end)
+  d.finished.qty:SetPoint("TOPLEFT", 0, 0)
+  d.finished.button = W.Action(d.finished, {
+    label = "recipes.addFinished",
+    icon = "plus",
+    tooltip = "recipes.addFinishedTitle",
+    tooltipText = "recipes.addFinishedTip",
+    height = ADD_H,
+    onClick = function()
+      d:AddFinished()
+    end,
+  })
+  d.finished.button:SetPoint("TOPLEFT", d.finished.qty, "TOPRIGHT", 6, 0)
+  d.finished:SetHeight(ADD_H)
+  d.finished:Hide()
+  -- The item picked by a click (a reagent, a recipe item or the item the recipe makes) and the row that
+  -- adds it to the shopping list: amount, button and, for any other item than the recipe's own, its name.
+  d.addHint = W.Text(d, { key = "recipes.addHint", role = "micro", color = "textMuted", wrap = true })
+  d.add = CreateFrame("Frame", nil, d)
+  d.add.qty = newAmountField(d.add, FIN_QTY_W, function()
+    d:AddTarget()
+  end)
+  d.add.qty:SetPoint("TOPLEFT", 0, 0)
+  d.add.button = W.Action(d.add, {
+    label = "recipes.addMats",
+    icon = "plus",
+    variant = "primary",
+    tooltip = "recipes.addToList",
+    tooltipText = "recipes.addTip",
+    height = ADD_H,
+    onClick = function()
+      d:AddTarget()
+    end,
+  })
+  d.add.button:SetPoint("TOPLEFT", d.add.qty, "TOPRIGHT", 6, 0)
+  d.add.name = W.Text(d.add, { role = "ui" })
+  d.add.name:SetPoint("LEFT", d.add.button, "RIGHT", 8, 0)
+  d.add:SetHeight(ADD_H)
+  d.add:Hide()
+  d.addHint:Hide()
   d.lines = {}
   -- DETAILS card: skill colors, use, learned from (with the pattern items and vendor links), crafters.
   d.detailsCard = K.SectionCard(d, {
@@ -673,52 +723,7 @@ local function newDetail(parent)
   d.profitKv = K.KeyValue(d.profitCard.body, {})
   d.profitLines = W.Text(d.profitCard.body, { role = "small", color = "textSecondary", wrap = true })
   d.profitHint = W.Text(d.profitCard.body, { role = "micro", color = "textMuted", wrap = true })
-  -- The item picked by a click (a reagent, a recipe item or the item the recipe makes) and the bar that
-  -- adds it to the shopping list.
-  d.addHint = W.Text(d, { key = "recipes.addHint", role = "micro", color = "textMuted", wrap = true })
-  d.add = CreateFrame("Frame", nil, d)
-  d.add.qty = newAmountField(d.add, ADD_QTY_W, function()
-    d:AddTarget()
-  end)
-  d.add.qty:SetPoint("TOPRIGHT", 0, 0)
-  d.add.name = W.Text(d.add, { role = "ui" })
-  d.add.name:SetPoint("LEFT", d.add, "TOPLEFT", 0, -ADD_H / 2)
-  d.add.name:SetPoint("RIGHT", d.add.qty, "LEFT", -8, 0)
-  d.add.button = W.Action(d.add, {
-    key = "recipes.addToList",
-    icon = "plus",
-    variant = "primary",
-    tooltip = "recipes.addToList",
-    tooltipText = "recipes.addTip",
-    height = 28,
-    width = 200,
-    onClick = function()
-      d:AddTarget()
-    end,
-  })
-  d.add.button:SetPoint("TOPLEFT", 0, -(ADD_H + 6))
-  d.add:SetHeight(ADD_H + 6 + 28)
-  d.add:Hide()
-  d.addHint:Hide()
-  -- Next to the name of the item the recipe makes: buy it finished instead of crafting it.
-  d.finished = CreateFrame("Frame", nil, d)
-  d.finished.qty = newAmountField(d.finished, FIN_QTY_W, function()
-    d:AddFinished()
-  end)
-  d.finished.qty:SetPoint("TOPLEFT", 0, 0)
-  d.finished.button = W.Action(d.finished, {
-    label = "recipes.addFinished",
-    icon = "plus",
-    tooltip = "recipes.addFinishedTitle",
-    tooltipText = "recipes.addFinishedTip",
-    height = ADD_H,
-    onClick = function()
-      d:AddFinished()
-    end,
-  })
-  d.finished.button:SetPoint("TOPLEFT", d.finished.qty, "TOPRIGHT", 6, 0)
-  d.finished:SetHeight(ADD_H)
-  d.finished:Hide()
+  d.cards = K.CardRow(d, { cards = { d.reagentCard, d.profitCard }, minWidth = CARDS_MIN, gap = Theme.space.sm })
   function d:Select(id)
     self.target = id
     self:ShowTarget()
@@ -747,6 +752,11 @@ local function newDetail(parent)
         ns.ItemInfo.name(entry.id, { de = entry.de, en = entry.en }, string.format(L["recipes.item"], entry.id))
       W.SetText(self.add.name, nil, ns.ItemInfo.ColorName(label, ns.ItemInfo.quality(entry.id)))
     end
+    -- The recipe's own item is named by the hero and adds its materials; any other pick is named in the row.
+    local own = r ~= nil and r.i ~= nil and self.target == r.i
+    self.add.name:SetShown(entry ~= nil and not own)
+    local adds = own and type(r.mats) == "table" and #r.mats > 0
+    W.SetText(self.add.button.label, adds and "recipes.addMats" or "recipes.addPick")
     self.add:SetShown(entry ~= nil and r ~= nil)
     self.addHint:SetShown(entry == nil and r ~= nil and #self.layout.reagents + #self.layout.patterns > 0)
   end
@@ -827,7 +837,7 @@ local function paintDetail(d, r, ctx)
   d.share:SetTarget(r and ctx.slug and ("professions/" .. ctx.slug .. "/" .. r.s) or nil)
   d.star:Refresh()
   d.pick:SetShown(r == nil)
-  for _, w in ipairs({ d.hero, d.nameButton, d.detailsCard, d.reagentCard, d.hint }) do
+  for _, w in ipairs({ d.hero, d.nameButton, d.detailsCard, d.reagentCard, d.cards, d.hint }) do
     w:SetShown(r ~= nil)
   end
   d.profit = r and ctx.profit or nil
@@ -853,7 +863,9 @@ local function paintDetail(d, r, ctx)
   local name = ns.ItemInfo.spellName(r.s, R.Name(r, lang()))
   local band = R.Band(r.sk, ctx.skill)
   d.hero:SetPortrait({ texture = recipeIcon(r), shape = "square", edge = qualityEdge(r), name = name })
-  d.hero:SetTitle(name)
+  -- The quality color of the made item; the plain heading color when the item or its quality is unknown.
+  local quality = r.i and ns.ItemInfo.quality(r.i)
+  d.hero:SetTitle(quality and ns.ItemInfo.ColorName(name, quality) or name)
   d.hero:SetSubtitle(string.format(L["recipes.bandAt"], ctx.skill, hex(band) .. bandName(band) .. "|r"))
   local names = {}
   for _, o in ipairs(Known.Owners(r.s)) do
@@ -1078,7 +1090,7 @@ local function layoutDetail(d, width)
   if not d.recipe then
     return math.max(d.pick:GetStringHeight(), 16)
   end
-  local gap = Theme.space.md
+  local gap = Theme.space.sm
   d.hero:ClearAllPoints()
   d.hero:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
   local heroH = d.hero:fgLayout(width)
@@ -1096,29 +1108,32 @@ local function layoutDetail(d, width)
     fin:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
     y = y + ADD_H + gap
   end
-  d.detailsCard:ClearAllPoints()
-  d.detailsCard:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
-  y = y + d.detailsCard:fgLayout(width) + gap
-  if d.reagentCard:IsShown() then
-    d.reagentCard:ClearAllPoints()
-    d.reagentCard:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
-    y = y + d.reagentCard:fgLayout(width) + gap
-  end
-  if d.profitCard:IsShown() then
-    d.profitCard:ClearAllPoints()
-    d.profitCard:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
-    y = y + d.profitCard:fgLayout(width) + gap
-  end
-  if d.add:IsShown() then
-    d.add:ClearAllPoints()
-    d.add:SetPoint("TOPLEFT", 0, -y)
-    d.add:SetSize(width, d.add:GetHeight())
-    d.add.button:SetWidth(width)
-    y = y + d.add:GetHeight() + 8
+  -- The add row follows the finished row (same grid) so it needs no scrolling.
+  local add = d.add
+  if add:IsShown() then
+    local button = add.button
+    button:SetWidth(button:Fit(math.max(60, width - FIN_QTY_W - 6)))
+    add:SetSize(width, ADD_H)
+    add:ClearAllPoints()
+    add:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+    add.name:ClearAllPoints()
+    add.name:SetPoint("LEFT", button, "RIGHT", 8, 0)
+    add.name:SetPoint("RIGHT", add, "RIGHT", 0, 0)
+    y = y + ADD_H + gap
   elseif d.addHint:IsShown() then
     d.addHint:ClearAllPoints()
     d.addHint:SetPoint("TOPLEFT", 0, -y)
-    y = y + W.FitLabel(d.addHint, width) + 6
+    y = y + W.FitLabel(d.addHint, width) + gap
+  end
+  d.detailsCard:ClearAllPoints()
+  d.detailsCard:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+  y = y + d.detailsCard:fgLayout(width) + gap
+  -- Reagents and auction math side by side where the pane is wide enough.
+  d.cards:ClearAllPoints()
+  d.cards:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -y)
+  local cardsH = d.cards:fgLayout(width)
+  if cardsH > 0 then
+    y = y + cardsH + gap
   end
   d.hint:ClearAllPoints()
   d.hint:SetPoint("TOPLEFT", 0, -y)
@@ -1685,22 +1700,46 @@ local function build(container)
   header.icon = K.IconFrame(header, { size = Theme.size.iconFrame.lg })
   header.title = W.Text(header, { role = "h2", family = "heading", color = "heading", wrap = true })
   header.line = W.Text(header, { role = "ui", color = "textSecondary", wrap = true })
+  -- The share and shopping-list buttons: right of the title when it fits, else in a row below.
   function header:fgGridLayout(width)
     local iconW = Theme.size.iconFrame.lg
     local textX = iconW + Theme.space.md
+    local actW, actH = 0, 0
+    for i, w in ipairs(self.actions) do
+      actW = actW + w:GetWidth() + (i > 1 and CONTROL_GAP or 0)
+      actH = math.max(actH, w:GetHeight())
+    end
+    local beside = width - textX - actW - CONTROL_GAP >= HEAD_TEXT_MIN
+    local textW = math.max(20, width - textX - (beside and (actW + CONTROL_GAP) or 0))
     self.icon:ClearAllPoints()
     self.icon:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-    local titleH = W.FitLabel(self.title, math.max(20, width - textX))
+    local titleH = W.FitLabel(self.title, textW)
     self.title:ClearAllPoints()
     self.title:SetPoint("TOPLEFT", self, "TOPLEFT", textX, 0)
-    local lineH = W.FitLabel(self.line, math.max(20, width - textX))
+    local lineH = W.FitLabel(self.line, textW)
     self.line:ClearAllPoints()
     self.line:SetPoint("TOPLEFT", self, "TOPLEFT", textX, -(titleH + Theme.space.xs))
     local h = math.max(K.scaledHeight(iconW), titleH + Theme.space.xs + lineH)
+    local x, y, rowH = 0, h + Theme.space.sm, 0
+    if beside then
+      x, y = width - actW, math.floor((h - actH) / 2)
+    end
+    for _, w in ipairs(self.actions) do
+      if not beside and x > 0 and x + w:GetWidth() > width then
+        x, y, rowH = 0, y + rowH + Theme.space.sm, 0
+      end
+      w:ClearAllPoints()
+      w:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y)
+      x = x + w:GetWidth() + CONTROL_GAP
+      rowH = math.max(rowH, w:GetHeight())
+    end
+    if not beside then
+      h = y + rowH
+    end
     self:SetSize(width, h)
     return h
   end
-  s:Add(header, { gap = Theme.space.md })
+  s:Add(header, { gap = Theme.space.sm })
 
   -- Controls -----------------------------------------------------------------------------------------
   local controls = CreateFrame("Frame", nil, view.content)
@@ -1798,7 +1837,7 @@ local function build(container)
   }
 
   local skillBox = CreateFrame("Frame", nil, controls)
-  skillBox:SetSize(SKILL_W, 42 + 6 + STRIP_H + 4)
+  skillBox:SetSize(SKILL_W, 44 + STRIP_H + 2)
   local sliderOpts = {
     key = "recipes.skill",
     min = 1,
@@ -1817,19 +1856,19 @@ local function build(container)
   slider:SetPoint("TOPLEFT")
   slider:SetPoint("TOPRIGHT")
   local strip = newStrip(skillBox)
-  strip:SetPoint("TOPLEFT", 0, -48)
-  strip:SetPoint("TOPRIGHT", 0, -48)
+  strip:SetPoint("TOPLEFT", 0, -44)
+  strip:SetPoint("TOPRIGHT", 0, -44)
   skillBox.strip = strip
 
-  -- The small shopping list, on the line of the fields (below their labels).
-  local small = CreateFrame("Frame", nil, controls)
-  small:SetSize(SMALL_W, 46)
+  -- The small shopping list, in the title row.
+  local small = CreateFrame("Frame", nil, header)
+  small:SetSize(SMALL_W, 28)
   small.button = ns.ProfessionTracker.NewOpenButton(small, "recipes-small", { width = SMALL_W, height = 28 })
-  small.button:SetPoint("TOPLEFT", 0, -18)
+  small.button:SetPoint("TOPLEFT", 0, 0)
   small:SetWidth(small.button:GetWidth())
   -- The big shopping list, opened on the profession this page shows.
-  local shop = CreateFrame("Frame", nil, controls)
-  shop:SetSize(SMALL_W, 46)
+  local shop = CreateFrame("Frame", nil, header)
+  shop:SetSize(SMALL_W, 28)
   shop.button = W.Action(shop, {
     label = "profroute.shop",
     icon = "open",
@@ -1846,40 +1885,58 @@ local function build(container)
     end,
   })
   shop.button.fgId = "recipes-shop"
-  shop.button:SetPoint("TOPLEFT", 0, -18)
+  shop.button:SetPoint("TOPLEFT", 0, 0)
   shop:SetWidth(shop.button:GetWidth())
 
-  -- Page link of the shown profession (professions/<slug>), level with the fields below their labels.
-  local profShare = CreateFrame("Frame", nil, controls)
-  profShare:SetSize(W.MAP_ACTION_SIZE, 46)
+  -- Page link of the shown profession (professions/<slug>).
+  local profShare = CreateFrame("Frame", nil, header)
+  profShare:SetSize(W.MAP_ACTION_SIZE, 28)
   profShare.button = ns.PageShare.Button(profShare, {})
-  profShare.button:SetPoint("TOPLEFT", 0, -18)
+  profShare.button:SetPoint("TOPLEFT", 0, 0)
 
-  -- Filters and the skill slider share a flow so the header stays low.
-  local flow = { by.changed, by.learnable, by.unknown, by.removed, skillBox }
-  local groups = { { professions, profShare, search, source, sortBy, shop, small }, flow }
+  header.actions = { profShare, shop, small }
+
+  -- "n of m recipes", level with the filters.
+  local summary = W.Text(controls, { role = "ui", color = "textSecondary" })
+  summary.fgCenter = true
+
+  -- Fields first, then filters, count and skill slider in one flow so the head stays low.
+  local groups = {
+    { professions, search, source, sortBy },
+    { by.changed, by.learnable, by.unknown, by.removed, summary, skillBox },
+  }
   function controls:fgGridLayout(width)
     skillBox:SetWidth(math.min(SKILL_W, width))
+    summary:SetWidth(math.ceil(summary:GetStringWidth()) + 2)
+    summary:SetHeight(math.max(1, math.ceil(summary:GetStringHeight())))
     local y = 0
     for _, group in ipairs(groups) do
-      local x, rowH = 0, 0
-      for _, item in ipairs(group) do
-        local w, h = item:GetWidth(), item:GetHeight()
-        if x > 0 and x + w > width then
-          y, x, rowH = y + rowH + ROW_GAP, 0, 0
+      local x, row, rowH = 0, {}, 0
+      local function flush()
+        for _, e in ipairs(row) do
+          e.item:SetPoint("TOPLEFT", self, "TOPLEFT", e.x, -(y + (e.item.fgCenter and (rowH - e.h) / 2 or 0)))
         end
-        item:ClearAllPoints()
-        item:SetPoint("TOPLEFT", self, "TOPLEFT", x, -y)
-        x = x + w + CONTROL_GAP
-        rowH = math.max(rowH, h)
+        y, x, row, rowH = y + rowH + ROW_GAP, 0, {}, 0
       end
-      y = y + rowH + ROW_GAP
+      for _, item in ipairs(group) do
+        if item:IsShown() then
+          local w, h = item:GetWidth(), item:GetHeight()
+          if x > 0 and x + w > width then
+            flush()
+          end
+          item:ClearAllPoints()
+          row[#row + 1] = { item = item, x = x, h = h }
+          x = x + w + CONTROL_GAP
+          rowH = math.max(rowH, h)
+        end
+      end
+      flush()
     end
     y = y - ROW_GAP
     self:SetHeight(y)
     return y
   end
-  s:Add(controls, { gap = Theme.space.md })
+  s:Add(controls, { gap = Theme.space.sm })
 
   local hint = ns.AddParagraph(view, nil, { role = "ui", color = "warning", gap = Theme.space.sm })
   -- Instead of the hint while the recipe add-on is off or missing: the button that switches it on.
@@ -1893,7 +1950,6 @@ local function build(container)
   })
   s:Add(banner, { gap = Theme.space.sm })
   local note = ns.AddParagraph(view, nil, { role = "ui", color = "textMuted", gap = Theme.space.sm })
-  local summary = ns.AddParagraph(view, nil, { role = "ui", color = "textSecondary", gap = Theme.space.sm })
 
   -- List and detail -------------------------------------------------------------------------------------
   -- The head above stays fixed: the split takes the rest of the view, only the list and the detail scroll.
