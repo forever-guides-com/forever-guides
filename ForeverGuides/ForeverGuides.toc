@@ -3,8 +3,8 @@
 ## Notes: In-game companion for forever-guides.com: trainers, talents, macros, exports and more.
 ## Notes-deDE: Begleiter für forever-guides.com im Spiel: Lehrer, Talente, Makros, Exporte und mehr.
 ## Author: Wosande
-## Version: 1.2.3
-## X-Release-Build: 1.2.3
+## Version: 1.3.0
+## X-Release-Build: 1.3.0
 ## IconTexture: Interface\AddOns\ForeverGuides\Media\Logo.png
 ## SavedVariables: ForeverGuidesDB
 ## SavedVariablesPerCharacter: ForeverGuidesCharDB
@@ -76,6 +76,7 @@ Data\WeaponEnchants.lua
 Data\WellFed.lua
 Data\FlightPoints.lua
 Data\Rares.lua
+Data\InstanceRares.lua
 Data\ZoneCrossings.lua
 Data\XpTable.lua
 Data\Abilities_WARRIOR.lua
@@ -223,6 +224,7 @@ Modules\DungeonPinDialogs.lua
 Modules\DungeonRouteLogic.lua
 Modules\DungeonMapView.lua
 Modules\InstanceDataAccess.lua
+Modules\ItemSourcesData.lua
 Modules\QuestNames.lua
 Modules\InstanceBracketLogic.lua
 Modules\InstanceListLogic.lua
@@ -448,6 +450,21 @@ Modules\VendorSource.lua
 Modules\InventoryTooltip.lua
 Modules\InventoryDiag.lua
 Modules\InventorySettings.lua
+Modules\GearSlotLogic.lua
+Modules\GearSwap.lua
+Modules\GearAutoLogic.lua
+Modules\GearProfileLogic.lua
+Modules\GearRotationLogic.lua
+Modules\GearBarLogic.lua
+Modules\GearShareLogic.lua
+Modules\GearBar.lua
+Modules\GearCombatList.lua
+Modules\GearSetBar.lua
+Modules\GearRotation.lua
+Modules\GearAuto.lua
+Modules\GearProfiles.lua
+Modules\GearShare.lua
+Modules\GearSpec.lua
 Modules\PriceDbLogic.lua
 Modules\PriceDb.lua
 Modules\AccessView.lua
@@ -475,10 +492,13 @@ Modules\AutoQuestReport.lua
 Modules\QuestReadyLogic.lua
 Modules\QuestReady.lua
 Modules\AutoSocial.lua
+Modules\ThanksLogic.lua
+Modules\Thanks.lua
 Modules\AutoRoleCheck.lua
 Modules\AutoRelease.lua
 Modules\HideErrors.lua
 Modules\AutomationSettings.lua
+Modules\ThanksSettings.lua
 Modules\GuildLogic.lua
 Modules\ContactsLogic.lua
 Modules\NearbyLogic.lua
@@ -535,6 +555,9 @@ Modules\DurabilityLogic.lua
 Modules\DurabilityView.lua
 Modules\DurabilityWindow.lua
 Modules\DurabilitySettings.lua
+Modules\GearBarSettings.lua
+Modules\GearSetsPanel.lua
+Modules\GearBarsPage.lua
 Modules\SleepBagSettings.lua
 Modules\TalentFrameSettings.lua
 Modules\TooltipTweaks.lua
@@ -545,6 +568,7 @@ Modules\XpLogic.lua
 Modules\XpTracker.lua
 Modules\LayoutSet.lua
 Modules\XpBarLayout.lua
+Modules\XpStatsView.lua
 Modules\XpBarWindow.lua
 Modules\XpBarSettings.lua
 Modules\XpBarPage.lua
@@ -635,6 +659,11 @@ Modules\SearchSources.lua
 Modules\DungeonAreaLogic.lua
 Modules\BossProgressLogic.lua
 Modules\BossProgress.lua
+Modules\QuestGraphLogic.lua
+Modules\QuestGraph.lua
+Modules\QuestGraphView.lua
+Modules\QuestTreeView.lua
+Modules\InstanceRunLogic.lua
 Modules\BossResetLogic.lua
 Modules\BossReset.lua
 Modules\DungeonBossTab.lua
@@ -690,6 +719,31 @@ Modules\MinimapGuildLogic.lua
 Modules\MinimapGuildSource.lua
 Modules\MinimapRareSource.lua
 Modules\RareDetect.lua
+Modules\NpcNamesLogic.lua
+Modules\NpcNames.lua
+Modules\InstanceWingLogic.lua
+Modules\LootLine.lua
+Modules\InstanceRun.lua
+Modules\InstanceRunWindowLogic.lua
+Modules\InstanceRunWindow.lua
+Modules\InstanceRunSettings.lua
+Modules\InstanceRunAsk.lua
+Modules\FarmSessionLogic.lua
+Modules\FarmHuntLogic.lua
+Modules\FarmSession.lua
+Modules\FarmSessionWindow.lua
+Modules\FarmSessionSettings.lua
+Modules\FarmAreasLogic.lua
+Modules\FarmPageLogic.lua
+Modules\FarmPageSession.lua
+Modules\FarmPageSearch.lua
+Modules\FarmPageHunt.lua
+Modules\FarmPage.lua
+Modules\FarmAreas.lua
+Modules\FarmHunt.lua
+Modules\FarmHuntWindow.lua
+Modules\HuntLink.lua
+Modules\NewsActions.lua
 Modules\PresenceLogic.lua
 Modules\Presence.lua
 Modules\VersionCheckLogic.lua
@@ -737,6 +791,11 @@ Modules\CraftDirectory.lua
 Modules\CraftersViewLogic.lua
 Modules\CraftersView.lua
 Modules\CraftersTooltip.lua
+Modules\DisenchantLogic.lua
+Modules\DisenchantTooltip.lua
+Modules\DisenchantScanLogic.lua
+Modules\DisenchantScan.lua
+Modules\AuctionDisenchant.lua
 Modules\MessagePlanLogic.lua
 Modules\MessagePlan.lua
 Modules\MessagePlanPageLogic.lua

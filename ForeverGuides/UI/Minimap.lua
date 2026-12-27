@@ -57,12 +57,22 @@ local function misplaced(btn)
   local ui = rawget(_G, "UIParent")
   local us = ui and ui:GetEffectiveScale() or 1
   local w, h = ui and ui:GetWidth(), ui and ui:GetHeight()
-  return not Minimap_.Plausible((bx * bs - mx * ms) / ms, (by * bs - my * ms) / ms, realWidth, bx * bs / us, by * bs / us, w, h)
+  return not Minimap_.Plausible(
+    (bx * bs - mx * ms) / ms,
+    (by * bs - my * ms) / ms,
+    realWidth,
+    bx * bs / us,
+    by * bs / us,
+    w,
+    h
+  )
 end
 
 local function onClick(_, mouse)
   if mouse == "RightButton" then
     ns.Main.Show("settings")
+  elseif ns.Keys.Matches("minimapFarm") then
+    ns.FarmPage.Open("session")
   else
     ns.Main.Toggle()
   end
@@ -210,7 +220,11 @@ function Minimap_.Init()
       icon = ICON,
       notCheckable = true,
       func = function()
-        ns.Main.Toggle()
+        if ns.Keys.Matches("minimapFarm") then
+          ns.FarmPage.Open("session")
+        else
+          ns.Main.Toggle()
+        end
       end,
     })
   end

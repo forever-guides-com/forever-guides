@@ -1,11 +1,11 @@
--- Generated data, do not edit. Data as of 2026-11-25.
+-- Generated data, do not edit. Data as of 2026-12-22.
 local _, fish = ...
 if not fish.FG then
   return
 end
 fish.PoolsData = {
   v = 1,
-  build = "1.60.1.71139",
+  build = "1.60.1.71619",
   -- [pool key] = { English name, kind (1 fish pool, 2 treasure pool), { item id, chance in 1/100 percent, ... }, { UiMap id, ... } }
   pools = {
     blackmouth = { "Oily Blackmouth School", 1, { 6358, 8500 }, { 1413, 1421, 1424, 1432, 1434, 1436, 1437, 1439, 1442, 1443, 1444, 1445, 1446, 1447 } },

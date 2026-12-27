@@ -1134,28 +1134,15 @@ function G.ItemLink(id)
   return "item:" .. id
 end
 
--- A link for the chat: the client's own link for a cached item, else the plain "[name]" of the name that is
--- known (a self-built link is refused by the chat). nil when neither exists.
-function G.ChatLink(id, name)
-  local _, link = query("C_Item.GetItemInfo", id)
-  if type(link) == "string" and link:find("|H", 1, true) then
-    return link
-  end
-  if type(id) == "number" and type(name) == "string" and name ~= "" then
-    return "[" .. name .. "]"
-  end
-  return nil
-end
-
--- Puts an item link into the chat edit box that is open. False when no box is open or the client has no such call.
-function G.InsertLink(link)
-  if type(link) ~= "string" or link == "" then
+-- Puts the real item link into the chat edit box that is open: at once when the client has the item, else once
+-- it has loaded. The name stands in only for an item the client can never load. True when it went in at once.
+function G.ShareItem(id, name)
+  local actions = FG.ItemActions
+  if type(id) ~= "number" or type(actions) ~= "table" then
     return false
   end
-  if query("ChatFrameUtil.InsertLink", link) == true then
-    return true
-  end
-  return query("ChatEdit_InsertLink", link) == true
+  local ok, done = pcall(actions.Share, id, name, false)
+  return ok and done == true
 end
 
 -- True while the Shift key is held.

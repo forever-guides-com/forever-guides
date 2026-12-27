@@ -2,6 +2,8 @@
 -- highlights of the versions since meta.changelogSeen (what to show: ChangelogLogic.News), a button to the full
 -- changelog page and a checkbox that switches the window off (settings.changelogPopup). A DE | EN toggle at the top switches the
 -- addon language itself (the same toggle and setting as the main window), the window then lays out again.
+-- Actions: buttons under the highlights of a version that switch a feature on in place. Modules register an action
+-- (N.RegisterAction), N.VERSION_ACTIONS says which ones a version shows; the window knows no feature.
 -- The feature overview opens the main window at the entry and sits beside it. An important version
 -- (Data/Changelog.lua, important = true) shows it anyway, then with the important versions only. A first install
 -- gets no window, its version is marked seen at once. The window waits out combat, the setup wizard and the loading
@@ -21,7 +23,11 @@ ns.AddLocale("enUS", {
   ["news.allTip"] = "Opens the changelog page with every change.",
   ["news.hide"] = "Do not show this again",
   ["news.hideHint"] = "You can switch it back on in the settings.",
+  ["news.feat.progress"] = "Progress",
+  ["news.feat.gearbars"] = "Gear bars",
+  ["news.feat.thanks"] = "Thanks for buffs",
   ["news.features"] = "What Forever Guides can do",
+  ["news.actions"] = "Turn on now",
   ["news.featuresFor"] = "Opens: %s",
   ["news.openTip"] = "Opens the main window here and keeps this window open.",
   ["news.cat.fishing"] = "Fishing",
@@ -49,7 +55,11 @@ ns.AddLocale("deDE", {
   ["news.allTip"] = "Öffnet die Changelog-Seite mit allen Änderungen.",
   ["news.hide"] = "Künftig nicht mehr anzeigen",
   ["news.hideHint"] = "In den Einstellungen wieder einschaltbar.",
+  ["news.feat.progress"] = "Fortschritt",
+  ["news.feat.gearbars"] = "Ausrüstungsleisten",
+  ["news.feat.thanks"] = "Danke für Buffs",
   ["news.features"] = "Das kann Forever Guides",
+  ["news.actions"] = "Gleich einschalten",
   ["news.featuresFor"] = "Öffnet: %s",
   ["news.openTip"] = "Öffnet das Hauptfenster an dieser Stelle, dieses Fenster bleibt offen.",
   ["news.cat.fishing"] = "Angeln",
@@ -81,6 +91,9 @@ local OPEN_SIZE = 22
 -- Share of the screen height the window may take; taller content scrolls between the header and the footer.
 local MAX_SCREEN = 0.95
 local GUTTER = 12
+-- Highlight tile: padding, icon size and the gap between icon and text. Switch grid: narrowest cell and the icon.
+local TILE_PAD, TILE_ICON, TILE_GAP, TILE_ARROW = 10, 30, 10, 16
+local ACTION_MIN, ACTION_ICON = 240, 22
 
 -- Callouts: an extra card inside the block of one version (key = version string), shown whenever that version is
 -- in the plan. pictures are shown side by side with an arrow between them, each { file, w, h, canvas, label,
@@ -102,6 +115,37 @@ N.CALLOUTS = {
     settings = "map.navigation",
   },
 }
+
+-- Version -> action ids, in display order. Ids that no module registered are left out.
+N.VERSION_ACTIONS = {
+  ["1.3.0"] = { "farm", "farmareas", "instrun", "gearbar", "gearspec", "thanks", "disenchant", "disenchanttab" },
+}
+N.ACTIONS = {}
+
+-- spec: { key (locale key of the feature name), icon (optional ns.ICONS key), isOn() -> boolean, set(on) }. A spec with run() instead of set
+-- can only switch on. The button is a switch: it shows the name and On/Off and works both ways.
+function N.RegisterAction(id, spec)
+  if not spec.set and spec.run then
+    spec.set = function(on)
+      if on then
+        spec.run()
+      end
+    end
+  end
+  N.ACTIONS[id] = spec
+end
+
+-- The registered actions of a version: { { id, spec }, .. }.
+function N.ActionsFor(version)
+  local out = {}
+  for _, id in ipairs(N.VERSION_ACTIONS[version] or {}) do
+    if N.ACTIONS[id] then
+      out[#out + 1] = { id = id, spec = N.ACTIONS[id] }
+    end
+  end
+  return out
+end
+
 local MEDIA = "Interface\\AddOns\\ForeverGuides\\Media\\News\\"
 local CALLOUT_PAD, CALLOUT_PIC_H, CALLOUT_CAPTION_W, CALLOUT_ARROW = 10, 110, 120, 20
 -- Narrowest width a callout toggle keeps beside another one.
@@ -122,8 +166,19 @@ end
 
 -- Window ------------------------------------------------------------------------------------------------
 
--- Puts one highlight (headline, sentence, links) at (x, y) of the body; answers its height.
-local function placeHighlight(row, item, body, x, y, width)
+-- Puts one highlight tile (icon, headline, sentence, links) at (x, y) of the body; answers its natural height.
+-- A given height (the tallest tile of the row) only stretches the background.
+local function placeHighlight(row, item, body, x, y, width, height)
+  local tile = row.tile
+  tile:ClearAllPoints()
+  tile:SetPoint("TOPLEFT", body, "TOPLEFT", x, -y)
+  tile:Show()
+  row.icon:SetTexture(N.HighlightIcon(item.go))
+  local target = item.go and ns.Changelog.TargetName(item.go)
+  tile.go = target and item.go or nil
+  tile.fgNameText = target and (item.head .. ". " .. string.format(L["changelog.opens"], target)) or item.head
+  tile:SetEnabled(tile.go ~= nil)
+  tile.arrow:SetShown(tile.go ~= nil)
   for _, fs in ipairs({ row.head, row.text }) do
     fs:ClearAllPoints()
     fs:Show()
@@ -132,17 +187,22 @@ local function placeHighlight(row, item, body, x, y, width)
   row.text:SetText(item.text)
   row.links:Set(item.text)
   row.links:SetShown(true)
-  local top = y
-  row.head:SetPoint("TOPLEFT", body, "TOPLEFT", x, -y)
-  y = y + W.FitLabel(row.head, width) + LINE_GAP
-  row.text:SetPoint("TOPLEFT", body, "TOPLEFT", x, -y)
-  y = y + W.FitLabel(row.text, width)
+  local textX = TILE_PAD + TILE_ICON + TILE_GAP
+  -- The arrow column is kept on every tile, so the text of linked and plain tiles wraps the same.
+  local textW = width - textX - TILE_PAD - TILE_ARROW - 4
+  local ty = TILE_PAD
+  row.head:SetPoint("TOPLEFT", tile, "TOPLEFT", textX, -ty)
+  ty = ty + W.FitLabel(row.head, textW) + LINE_GAP
+  row.text:SetPoint("TOPLEFT", tile, "TOPLEFT", textX, -ty)
+  ty = ty + W.FitLabel(row.text, textW)
   if row.links.count > 0 then
     row.links:ClearAllPoints()
-    row.links:SetPoint("TOPLEFT", body, "TOPLEFT", x, -y - 2)
-    y = y + 2 + row.links:fgGridLayout(width)
+    row.links:SetPoint("TOPLEFT", tile, "TOPLEFT", textX, -ty - 2)
+    ty = ty + 2 + row.links:fgGridLayout(textW)
   end
-  return y - top
+  local natural = ty + TILE_PAD
+  tile:SetSize(width, math.max(height or 0, natural))
+  return natural
 end
 
 -- Feature overview -------------------------------------------------------------------------------------------
@@ -162,7 +222,13 @@ N.FEATURES = {
   {
     id = "professions",
     icon = "professions",
-    items = { { page = "professions" }, { page = "professionroute" }, { page = "proftrainers" }, { page = "vendors" } },
+    items = {
+      { page = "professions" },
+      { page = "professionroute" },
+      { page = "proftrainers" },
+      { page = "vendors" },
+      { page = "farm" },
+    },
   },
   {
     id = "instances",
@@ -172,12 +238,20 @@ N.FEATURES = {
       { page = "instances", label = "instances.dtab.bosses" },
       { page = "instances", label = "instances.dtab.quests" },
       { page = "instances", label = "instances.dtab.access" },
+      { settings = "instances.run", label = "news.feat.progress", icon = "instances" },
     },
   },
   {
     id = "character",
     icon = "chars",
-    items = { { page = "talents" }, { page = "gearplan" }, { page = "pets" }, { page = "mounts" }, { page = "inspect" } },
+    items = {
+      { page = "talents" },
+      { page = "gearplan" },
+      { page = "gearbars" },
+      { page = "pets" },
+      { page = "mounts" },
+      { page = "inspect" },
+    },
   },
   {
     id = "tools",
@@ -192,7 +266,13 @@ N.FEATURES = {
   {
     id = "settings",
     icon = "settings",
-    items = { { page = "console" }, { page = "windows" }, { page = "settings" }, { page = "tutorials" } },
+    items = {
+      { page = "console" },
+      { page = "windows" },
+      { page = "settings" },
+      { page = "tutorials" },
+      { settings = "party.thanks", label = "news.feat.thanks", icon = "settings" },
+    },
   },
 }
 
@@ -243,6 +323,30 @@ function N.Categories()
     end
   end
   return out
+end
+
+-- Icon of a highlight, from its go target the way the feature overview shows the same page or card; a target
+-- without an icon shows the settings icon, so every tile keeps the same text indent.
+function N.HighlightIcon(go)
+  local key
+  local _, kind, id = Logic.Target(go)
+  if kind == "page" then
+    local page = ns.Router:get(id)
+    if page and page.icon then
+      return ns.ResolveIcon(page.icon, ns.ICONS_FALLBACK[page.id])
+    end
+  elseif kind == "settings" then
+    for _, cat in ipairs(N.FEATURES) do
+      for _, entry in ipairs(cat.items) do
+        if entry.settings == id and entry.icon then
+          key = entry.icon
+        end
+      end
+    end
+    key = key or (ns.ICONS[id:match("^(%w+)")] and id:match("^(%w+)"))
+  end
+  key = key or "settings"
+  return ns.ResolveIcon(ns.ICONS[key], ns.ICONS_FALLBACK[key])
 end
 
 -- The main window sits beside the news window (the same decision as the setup wizard: SetupWizardLogic.Placement).
@@ -478,6 +582,77 @@ local function fillFeatures(card, window, width, body)
   return total
 end
 
+-- Action buttons ----------------------------------------------------------------------------------------
+
+local function refreshAction(b)
+  b:Refresh()
+end
+
+local function newActionButton(parent, id, spec)
+  local b = W.Toggle(parent, {
+    key = spec.key,
+    get = function()
+      return N.ACTIONS[id].isOn() == true
+    end,
+    set = function(on)
+      N.ACTIONS[id].set(on)
+    end,
+  })
+  b.actionId = id
+  -- Decorative: sits left of the switch, the name and tooltip stay on the switch.
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(ACTION_ICON, ACTION_ICON)
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.icon:SetPoint("RIGHT", b, "LEFT", -6, 0)
+  return b
+end
+
+-- Columns of the switch grid: as many as keep ACTION_MIN per cell, and the cell width of that split.
+function N.ActionGrid(width, count)
+  local cols, cellW = ns.CardFlow.Columns(width, ACTION_MIN, GAP, math.max(1, count))
+  return cols, cellW
+end
+
+-- Places the section label and the switches of the version in an even grid at y of the body; answers the height.
+local function layoutActions(card, list, y, body, width)
+  card.actionButtons = card.actionButtons or {}
+  for _, b in pairs(card.actionButtons) do
+    b:Hide()
+  end
+  card.actionLabel = card.actionLabel or W.Text(body, { key = "news.actions", role = "small", color = "textSecondary" })
+  card.actionLabel:SetShown(#list > 0)
+  if #list == 0 then
+    return 0
+  end
+  local top = y
+  card.actionLabel:ClearAllPoints()
+  card.actionLabel:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -y)
+  y = y + W.FitLabel(card.actionLabel, width) + 6
+  local lead = ACTION_ICON + 6
+  local cols, cellW = N.ActionGrid(width, #list)
+  local rowH = 0
+  for i, a in ipairs(list) do
+    local b = card.actionButtons[a.id] or newActionButton(body, a.id, a.spec)
+    card.actionButtons[a.id] = b
+    local icon = a.spec.icon and ns.ICONS[a.spec.icon]
+    b.icon:SetShown(icon ~= nil)
+    if icon then
+      b.icon:SetTexture(ns.ResolveIcon(icon, ns.ICONS_FALLBACK[a.spec.icon]))
+    end
+    refreshAction(b)
+    local col = (i - 1) % cols
+    if col == 0 and i > 1 then
+      y, rowH = y + rowH + GAP, 0
+    end
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", body, "TOPLEFT", col * (cellW + GAP) + lead, -y)
+    b:SetWidth(cellW - lead)
+    rowH = math.max(rowH, b:fgGridLayout(cellW - lead))
+    b:Show()
+  end
+  return y + rowH - top
+end
+
 -- Callout card ------------------------------------------------------------------------------------------
 
 local function newPicture(c, pic)
@@ -610,7 +785,8 @@ local function layoutCallout(c, y, width)
   return cy
 end
 
--- One version card: the headlines and sentences of its highlights, pooled by position, in one or two columns.
+-- One version card: its highlights as tiles, pooled by position, in one or two columns; the tiles of a row
+-- share the height of the tallest one.
 local function fillBody(card, width, body)
   card.rows = card.rows or {}
   local cols, colW = 1, width
@@ -621,23 +797,65 @@ local function fillBody(card, width, body)
   for i, item in ipairs(card.items) do
     local row = card.rows[i]
     if not row then
+      local tile = CreateFrame("Button", nil, body)
+      W.Fill(tile, "surface2")
+      W.Border(tile, "white", 0.4)
+      K.RowHover(tile)
+      -- An arrow marks a tile that opens something, so the link is not only the hover.
+      tile.arrow = W.Glyph(tile, "chevron-right", TILE_ARROW, "accent2")
+      tile.arrow:SetPoint("TOPRIGHT", tile, "TOPRIGHT", -TILE_PAD + 4, -TILE_PAD)
+      tile.fgName = function()
+        return tile.fgNameText
+      end
+      local function open()
+        local go = tile.go
+        openBeside(card.window, go and function()
+          ns.Changelog.OpenTarget(go)
+        end)
+      end
+      tile:SetScript("OnClick", ns.Wrap("news-highlight", open))
+      tile:SetScript("OnEnter", function()
+        if tile.go then
+          ns.ShowTooltip(tile, tile.fgNameText)
+        end
+      end)
+      tile:SetScript("OnLeave", ns.HideTooltip)
+      ns.Focus.register(tile, open)
       row = {
-        head = W.Text(body, { role = "ui", color = "heading", wrap = true }),
-        text = W.Text(body, { role = "small", color = "textSecondary", wrap = true }),
-        links = W.WebLinks(body),
+        tile = tile,
+        icon = tile:CreateTexture(nil, "ARTWORK"),
+        head = W.Text(tile, { role = "ui", color = "heading", wrap = true }),
+        text = W.Text(tile, { role = "small", color = "textSecondary", wrap = true }),
+        links = W.WebLinks(tile),
       }
+      row.icon:SetSize(TILE_ICON, TILE_ICON)
+      row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      row.icon:SetPoint("TOPLEFT", tile, "TOPLEFT", TILE_PAD, -TILE_PAD)
       card.rows[i] = row
     end
     heights[i] = placeHighlight(row, item, body, 0, 0, colW)
   end
-  local places, total = ns.CardFlow.Place(heights, cols, colW, GAP)
-  for i, item in ipairs(card.items) do
-    placeHighlight(card.rows[i], item, body, places[i].x, places[i].y, colW)
+  local total, y = 0, 0
+  for first = 1, #card.items, cols do
+    local rowH = 0
+    for i = first, math.min(first + cols - 1, #card.items) do
+      rowH = math.max(rowH, heights[i])
+    end
+    for i = first, math.min(first + cols - 1, #card.items) do
+      placeHighlight(card.rows[i], card.items[i], body, (i - first) * (colW + COL_GAP), y, colW, rowH)
+    end
+    y = y + rowH + GAP
+    total = y - GAP
   end
   for i = #card.items + 1, #card.rows do
+    card.rows[i].tile:Hide()
     card.rows[i].head:Hide()
     card.rows[i].text:Hide()
     card.rows[i].links:SetShown(false)
+  end
+  local actionsH = layoutActions(card, N.ActionsFor(card.version), total + (total > 0 and GAP or 0), body, width)
+  if actionsH > 0 then
+    total = total + (total > 0 and GAP or 0) + actionsH
   end
   card.callouts = card.callouts or {}
   card.fgBodyFrame = body
@@ -863,6 +1081,19 @@ ns.On("FG_WAYPOINTS_CHANGED", function(_, kind)
       for _, c in pairs(card.callouts or {}) do
         for _, t in ipairs(c.toggles) do
           t:Refresh()
+        end
+      end
+    end
+  end
+end)
+
+-- A switch changed elsewhere (settings, the dialog of the first instance): the buttons follow.
+ns.On("FG_SETTING_CHANGED", function()
+  if frame and frame:IsShown() then
+    for _, card in ipairs(frame.cards) do
+      for _, b in pairs(card.actionButtons or {}) do
+        if b:IsShown() then
+          refreshAction(b)
         end
       end
     end

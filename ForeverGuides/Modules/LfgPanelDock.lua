@@ -27,9 +27,11 @@ local MAX_DROP = 200 -- and at most this far below its top
 
 -- Anchor of a tab before the first move, by frame.
 local originals = setmetatable({}, { __mode = "k" })
+local offsets = setmetatable({}, { __mode = "k" }) -- the offsets of the dock anchor, by frame
 local docked, dockedTo -- the first tab while it hangs on the panel, and the panel
 local disabled = false -- session switch after a failure
 local pending = false -- a change waits for the end of combat
+local lastReason = "never run" -- why the last Sync did what it did (diagnostics)
 
 local function window()
   local frame = rawget(_G, "LFGParentFrame")
@@ -42,7 +44,7 @@ local function tabsOf(win)
   for i, key in ipairs(TAB_KEYS) do
     local tab = win and rawget(win, key)
     if type(tab) ~= "table" or type(tab.GetPoint) ~= "function" then
-      return nil
+      return nil, key
     end
     out[i] = tab
   end
@@ -71,29 +73,56 @@ local function same(a, b)
   return true
 end
 
--- Blizzard's layout: the first tab hangs at the top right corner of the window, each next one under the one before.
+local function nameOf(frame)
+  if type(frame) ~= "table" or type(frame.GetName) ~= "function" then
+    return tostring(frame)
+  end
+  local ok, name = pcall(frame.GetName, frame)
+  return ok and name or "unnamed frame"
+end
+
+-- Where the tab sits relative to the top right corner of the window, in the window's units; nil before the layout.
+local function offsetOnScreen(tab, win)
+  local ok, left, top, right, winTop, tabScale, winScale = pcall(function()
+    return tab:GetLeft(), tab:GetTop(), win:GetRight(), win:GetTop(), tab:GetEffectiveScale(), win:GetEffectiveScale()
+  end)
+  if not (ok and left and top and right and winTop and tabScale and winScale) or winScale == 0 then
+    return nil
+  end
+  local f = tabScale / winScale
+  return left * f - right, top * f - winTop
+end
+
+-- Blizzard's layout: the first tab at the top right corner of the window, each next one under the one before. The
+-- client either anchors the first tab to the window itself or to a frame inside it (an inset, a border); then the
+-- spot on screen decides. Returns the offsets for the dock, or nil and which check failed.
 local function plausible(list, win)
   local first = anchorOf(list[1])
-  if
-    not (
-      first
-      and first[1] == "TOPLEFT"
-      and first[2] == win
-      and first[3] == "TOPRIGHT"
-      and math.abs(first[4]) <= SLACK
-      and first[5] < 0
-      and first[5] > -MAX_DROP
-    )
-  then
-    return false
+  if not first then
+    return nil, "first tab has no single anchor"
+  end
+  local x, y
+  if first[2] == win then
+    if first[1] ~= "TOPLEFT" or first[3] ~= "TOPRIGHT" then
+      return nil, string.format("first tab points %s/%s", tostring(first[1]), tostring(first[3]))
+    end
+    x, y = first[4], first[5]
+  else
+    x, y = offsetOnScreen(list[1], win)
+    if not x then
+      return nil, "first tab hangs on " .. nameOf(first[2]) .. ", no position yet"
+    end
+  end
+  if math.abs(x) > SLACK or y >= 0 or y <= -MAX_DROP then
+    return nil, string.format("first tab offset %g/%g on %s", x, y, nameOf(first[2]))
   end
   for i = 2, #list do
     local anchor = anchorOf(list[i])
     if not (anchor and anchor[2] == list[i - 1]) then
-      return false
+      return nil, "tab " .. i .. " not chained"
     end
   end
-  return true
+  return { x, y }
 end
 
 local function refreshLinks()
@@ -115,13 +144,14 @@ local function restore(first)
     first:SetPoint(o[1], o[2], o[3], o[4], o[5])
     originals[first] = nil
   end
+  offsets[first] = nil
   docked, dockedTo = nil, nil
 end
 
-local function dock(first, panel, o)
-  originals[first] = o
+local function dock(first, panel, o, at)
+  originals[first], offsets[first] = o, at
   first:ClearAllPoints()
-  first:SetPoint("TOPLEFT", panel, "TOPRIGHT", o[4], o[5])
+  first:SetPoint("TOPLEFT", panel, "TOPRIGHT", at[1], at[2])
   docked, dockedTo = first, panel
 end
 
@@ -151,6 +181,11 @@ function D.Enabled()
   return not disabled and not (settings and settings.lfgPanelDock == false) and not H.Foreign()
 end
 
+-- Why the last Sync docked or not (diagnostics).
+function D.Reason()
+  return lastReason
+end
+
 -- True while the tabs hang on the panel.
 function D.Docked()
   return docked ~= nil
@@ -168,8 +203,15 @@ end
 
 local function sync(panel)
   local win = window()
-  local list = tabsOf(win)
+  local list, missing = tabsOf(win)
   if not (panel and list and D.Enabled()) then
+    if not panel then
+      lastReason = "no panel"
+    elseif not list then
+      lastReason = "tab missing: " .. tostring(missing)
+    else
+      lastReason = "disabled"
+    end
     if docked then
       restore(docked)
       refreshLinks()
@@ -178,27 +220,35 @@ local function sync(panel)
   end
   local first, now = list[1], anchorOf(list[1])
   if docked then
-    local o = originals[docked]
-    if docked ~= first or not (now and o) then
+    local o, at = originals[docked], offsets[docked]
+    if docked ~= first or not (now and o and at) then
       -- Another frame or no anchor: not ours to repair.
       docked, dockedTo, originals[docked] = nil, nil, nil
+      lastReason = "foreign anchor"
       return
     end
-    if same(now, { "TOPLEFT", panel, "TOPRIGHT", o[4], o[5] }) then
+    if same(now, { "TOPLEFT", panel, "TOPRIGHT", at[1], at[2] }) then
+      lastReason = "docked"
       return
     end
     if same(now, o) then
       -- Blizzard anchored it back: once more, no loop (Sync runs once per call).
-      dock(first, panel, o)
+      dock(first, panel, o, at)
+      lastReason = "docked"
       return
     end
     -- Someone else moved it: leave it to them.
     docked, dockedTo, originals[first] = nil, nil, nil
+    lastReason = "foreign anchor"
     return
   end
-  if plausible(list, win) then
-    dock(first, panel, now)
+  local at, why = plausible(list, win)
+  if at then
+    dock(first, panel, now, at)
+    lastReason = "docked"
     refreshLinks()
+  else
+    lastReason = "not plausible: " .. tostring(why)
   end
 end
 
@@ -206,10 +256,12 @@ end
 function D.Sync(panel)
   if combat() then
     pending = true
+    lastReason = "combat"
     return D.Docked()
   end
   local ok, err = pcall(sync, panel)
   if not ok then
+    lastReason = "failed: " .. tostring(err)
     giveUp(err)
   end
   return D.Docked()

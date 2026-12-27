@@ -479,6 +479,113 @@ function C.Apply()
   end
 end
 
+-- Suppression ---------------------------------------------------------------------------------------------------------------------
+-- Other modules (the swap lists of the gear bar) ask the overlays to step aside: the ring and the free areas fade
+-- to alpha 0 and return with the alpha they had. Alpha only, never Show/Hide: an own frame's alpha may change in
+-- a fight and the shown state of the ring stays with its rules. Several owners count separately. An owner can
+-- pass alive(): when it reports false for SUPPRESS_TIMEOUT seconds, or at the end of a fight, its claim ends, so
+-- a missed close event cannot leave the overlays invisible.
+local SUPPRESS_TIMEOUT = 10
+local owners, held, guard = {}, {}, nil
+
+local function overlayFrames()
+  local list = {}
+  if frame then
+    list[1] = frame
+  end
+  local areas = ns.Areas
+  if areas and areas.Ids and areas.Get then
+    for _, id in ipairs(areas.Ids()) do
+      local a = areas.Get(id)
+      if a and a.frame then
+        list[#list + 1] = a.frame
+      end
+    end
+  end
+  return list
+end
+
+local function hold()
+  for _, f in ipairs(overlayFrames()) do
+    if held[f] == nil then
+      held[f] = f:GetAlpha()
+    end
+    f:SetAlpha(0)
+  end
+end
+
+local function restore()
+  for f, alpha in pairs(held) do
+    f:SetAlpha(alpha)
+    held[f] = nil
+  end
+end
+
+-- Sets the alpha of an overlay frame; while suppressed the value is kept for the release.
+function C.SetOverlayAlpha(f, alpha)
+  if held[f] ~= nil then
+    held[f] = alpha
+  else
+    f:SetAlpha(alpha)
+  end
+end
+
+-- The frame whose OnUpdate times the suppression out, for tests.
+function C.SuppressGuard()
+  return guard
+end
+
+function C.IsSuppressed()
+  return next(owners) ~= nil
+end
+
+local function stopGuard()
+  if guard then
+    guard:SetScript("OnUpdate", nil)
+  end
+end
+
+local function release(owner)
+  owners[owner] = nil
+  if next(owners) == nil then
+    stopGuard()
+    restore()
+  end
+end
+
+local function sweep(timeoutOnly, elapsed)
+  for owner, o in pairs(owners) do
+    if o.alive and not o.alive() then
+      o.idle = o.idle + (elapsed or SUPPRESS_TIMEOUT)
+      if not timeoutOnly or o.idle >= SUPPRESS_TIMEOUT then
+        release(owner)
+      end
+    else
+      o.idle = 0
+    end
+  end
+end
+
+function C.Suppress(owner, on, alive)
+  if not on then
+    release(owner)
+    return
+  end
+  local fresh = next(owners) == nil
+  owners[owner] = { alive = alive, idle = 0 }
+  if fresh then
+    hold()
+    guard = guard or CreateFrame("Frame")
+    guard:SetScript("OnUpdate", function(_, elapsed)
+      sweep(true, elapsed)
+    end)
+  end
+end
+
+ns.On("PLAYER_REGEN_ENABLED", function()
+  sweep(false)
+end)
+
 function C.Frame()
   return frame
 end

@@ -129,7 +129,8 @@ function PP.FreshMin(item)
   return auctionPrice(scans(), item, false)
 end
 
--- Cheapest unconditional vendor price per single item for the player's faction.
+-- Cheapest vendor price per single item for the player's faction, from offers without a condition and
+-- without limited stock: a limited offer (a few pieces per restock) is no price one can craft from.
 local function vendorPrice(item, noLoad)
   local vs, vl = ns.VendorSource, ns.VendorLogic
   if not (vs and vl) then
@@ -142,7 +143,7 @@ local function vendorPrice(item, noLoad)
   local best
   for _, seller in ipairs(sellers) do
     local o = seller.offer
-    if o and not vl.Restricted(o.flags) and (o.price or 0) > 0 then
+    if o and not vl.Restricted(o.flags) and not vl.Limited(o.flags) and (o.price or 0) > 0 then
       local unit = o.price / math.max(1, o.count or 1)
       if not best or unit < best then
         best = unit

@@ -1084,34 +1084,6 @@ function S.SearchAuction(name, item)
   return blizzardSearch(host, name) and "blizzard" or "failed"
 end
 
-local function itemLink(line, name)
-  local item = rawget(_G, "C_Item")
-  local get = type(item) == "table" and item.GetItemInfo or rawget(_G, "GetItemInfo")
-  if type(get) == "function" then
-    local ok, _, link = pcall(get, line.id)
-    if ok and type(link) == "string" and link ~= "" then
-      return link
-    end
-  end
-  -- Plain name while the client has no link (a self-built link is refused in the chat).
-  return "[" .. name .. "]"
-end
-
--- Into the open chat edit box, else opens the chat with the link in it.
-local function insertChatLink(link)
-  local util = rawget(_G, "ChatFrameUtil")
-  util = type(util) == "table" and util or {}
-  local insert = util.InsertLink or rawget(_G, "ChatEdit_InsertLink")
-  if type(insert) ~= "function" then
-    return
-  end
-  local ok, done = pcall(insert, link)
-  local open = util.OpenChat or rawget(_G, "ChatFrame_OpenChat")
-  if not (ok and done) and type(open) == "function" then
-    pcall(open, link)
-  end
-end
-
 -- A click on a list row: left = search, right = copy the name, Shift + left = link in the chat, Ctrl + left = preview.
 -- Returns what happened ("copy", "link" or the result of SearchAuction), nil without a line.
 function S.RowClick(line, button)
@@ -1123,7 +1095,7 @@ function S.RowClick(line, button)
     ns.Dialogs.Copy("profshop.nameTitle", name)
     return "copy"
   elseif type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true then
-    insertChatLink(itemLink(line, name))
+    ns.ItemActions.Share(line.id, name, true)
     return "link"
   end
   if ns.ItemActions.Click(line.id, button) then

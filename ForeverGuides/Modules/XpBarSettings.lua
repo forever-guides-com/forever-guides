@@ -10,7 +10,7 @@ ns.XpBarSettings = S
 
 ns.AddLocale("enUS", {
   ["xpbar.set.heading"] = "Experience bar",
-  ["xpbar.set.hint"] = "A window with your experience as a bar and texts you place yourself: time per level, XP per hour, rested and quest XP. Click the bar for a menu.",
+  ["xpbar.set.hint"] = "A window with your experience as a bar and texts you place yourself: time per level, XP per hour, rested and quest XP. Left click on the bar opens the level statistics, right click a menu.",
   ["xpbar.set.show"] = "Show bar",
   ["xpbar.set.showTip"] = "Opens or closes the window, same as the key binding and /fg xp.",
   ["xpbar.set.pin"] = "Pin bar",
@@ -39,7 +39,11 @@ ns.AddLocale("enUS", {
   ["xpbar.set.chatSay"] = "Say",
   ["xpbar.set.chatSayTip"] = "Sends the line to Say. The game blocks addons from writing to Say outside instances without a key press, so it usually fails there. You then get one hint and the line in your own window.",
   ["xpbar.set.autoPause"] = "Pause automatically",
-  ["xpbar.set.autoPauseTip"] = "Pauses the session while you are marked away: session time and XP per hour stand still.",
+  ["xpbar.set.autoPauseTip"] = "Pauses the session while you are marked away: session time and XP per hour stand still. The five minutes before the game marks you away do not count.",
+  ["xpbar.set.idlePause"] = "Pause when idle",
+  ["xpbar.set.idlePauseTip"] = "Pauses the session when you do nothing for a while (no movement, combat, casting or windows). The idle time does not count, any activity continues the session. Flights count as activity.",
+  ["xpbar.set.idleAfter"] = "Idle after",
+  ["xpbar.set.idleAfterTip"] = "Seconds without activity before the session counts as idle.",
   ["xpbar.set.newSession"] = "New session after break",
   ["xpbar.set.newSessionTip"] = "Starts a new session at login when the last one ended more than 10 minutes ago. A reload or a short disconnect keeps the current one.",
   ["xpbar.set.combat"] = "Hide in combat",
@@ -49,7 +53,7 @@ ns.AddLocale("enUS", {
 })
 ns.AddLocale("deDE", {
   ["xpbar.set.heading"] = "Erfahrungsleiste",
-  ["xpbar.set.hint"] = "Ein Fenster mit deiner Erfahrung als Leiste und Texten, die du selbst platzierst: Zeit pro Stufe, EP pro Stunde, Ausgeruht und Quest-EP. Ein Klick auf die Leiste öffnet ein Menü.",
+  ["xpbar.set.hint"] = "Ein Fenster mit deiner Erfahrung als Leiste und Texten, die du selbst platzierst: Zeit pro Stufe, EP pro Stunde, Ausgeruht und Quest-EP. Ein Linksklick auf die Leiste öffnet die Level-Statistik, ein Rechtsklick ein Menü.",
   ["xpbar.set.show"] = "Leiste anzeigen",
   ["xpbar.set.showTip"] = "Öffnet oder schließt das Fenster, wie die Tastenbelegung und /fg erfahrung.",
   ["xpbar.set.pin"] = "Leiste anheften",
@@ -78,7 +82,11 @@ ns.AddLocale("deDE", {
   ["xpbar.set.chatSay"] = "Sagen",
   ["xpbar.set.chatSayTip"] = "Sendet die Zeile per Sagen. Das Spiel sperrt Addons außerhalb von Instanzen ohne Tastendruck für Sagen, daher scheitert es dort meist. Du bekommst dann einen Hinweis und die Zeile im eigenen Fenster.",
   ["xpbar.set.autoPause"] = "Automatisch pausieren",
-  ["xpbar.set.autoPauseTip"] = "Pausiert die Sitzung, solange du als abwesend markiert bist: Sitzungszeit und EP pro Stunde stehen still.",
+  ["xpbar.set.autoPauseTip"] = "Pausiert die Sitzung, solange du als abwesend markiert bist: Sitzungszeit und EP pro Stunde stehen still. Die fünf Minuten vor der Markierung durch das Spiel zählen nicht mit.",
+  ["xpbar.set.idlePause"] = "Bei Inaktivität pausieren",
+  ["xpbar.set.idlePauseTip"] = "Pausiert die Sitzung, wenn du eine Weile nichts tust (keine Bewegung, kein Kampf, kein Zauber, keine Fenster). Die Leerlaufzeit zählt nicht mit, jede Aktivität setzt die Sitzung fort. Flüge zählen als Aktivität.",
+  ["xpbar.set.idleAfter"] = "Inaktiv nach",
+  ["xpbar.set.idleAfterTip"] = "Sekunden ohne Aktivität, bis die Sitzung als inaktiv gilt.",
   ["xpbar.set.newSession"] = "Neue Sitzung nach Pause",
   ["xpbar.set.newSessionTip"] = "Startet beim Anmelden eine neue Sitzung, wenn die letzte mehr als 10 Minuten zurückliegt. Ein Neuladen oder eine kurze Trennung behält die laufende Sitzung.",
   ["xpbar.set.combat"] = "Im Kampf ausblenden",
@@ -214,6 +222,25 @@ function S.Add(view, opts)
   flag(more, "chatLevelUp", "xpbar.set.chat", "xpbar.set.chatTip")
   addChatTargets(more)
   flag(more, "autoPause", "xpbar.set.autoPause", "xpbar.set.autoPauseTip")
+  flag(more, "idlePause", "xpbar.set.idlePause", "xpbar.set.idlePauseTip")
+  local after = W.Slider(more.content, {
+    key = "xpbar.set.idleAfter",
+    tooltipText = "xpbar.set.idleAfterTip",
+    min = ns.XpLogic.IDLE_MIN,
+    max = ns.XpLogic.IDLE_MAX,
+    step = 10,
+    get = function()
+      return ns.XpBar.Config().idleAfter
+    end,
+    set = function(v)
+      Store.set("settings.xpBar.idleAfter", ns.XpLogic.IdleAfter(v))
+    end,
+    format = function(v)
+      return string.format("%d s", math.floor(v + 0.5))
+    end,
+  })
+  after.fgId = "xpbar-set-idleAfter"
+  more.stack:Add(after, { height = 42, width = 240, gap = 6 })
   flag(more, "sessionResetOnLogin", "xpbar.set.newSession", "xpbar.set.newSessionTip")
   flag(more, "hideInCombat", "xpbar.set.combat")
   flag(more, "showAtMax", "xpbar.set.maxLevel", "xpbar.set.maxLevelTip")

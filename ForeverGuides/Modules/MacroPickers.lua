@@ -487,15 +487,26 @@ local function gatherIcons()
   return out
 end
 
-local function filterIcons(query)
+-- opts.first: icons that open the list (the dynamic question mark stays first unless opts.plain is set).
+local function filterIcons(query, opts)
   local all = gatherIcons()
   local q = S.normalize(query or "")
   if q == "" then
-    local out = { QUESTION_ICON }
-    for _, icon in ipairs(all) do
-      if icon ~= QUESTION_ICON then
+    local out, seen = {}, {}
+    local function add(icon)
+      if not seen[icon] then
+        seen[icon] = true
         out[#out + 1] = icon
       end
+    end
+    if not (opts and opts.plain) then
+      add(QUESTION_ICON)
+    end
+    for _, icon in ipairs(opts and opts.first or {}) do
+      add(icon)
+    end
+    for _, icon in ipairs(all) do
+      add(icon)
     end
     return out
   end
@@ -533,6 +544,7 @@ local function buildIconPicker()
   range:SetPoint("BOTTOMLEFT", 16, 40)
   local hint = W.Text(f, { key = "macros.icon.hint", role = "micro", color = "textMuted" })
   hint:SetPoint("BOTTOMLEFT", 16, 18)
+  st.hint = hint
 
   local function paint()
     local total = #st.icons
@@ -560,7 +572,7 @@ local function buildIconPicker()
   end
 
   local function refresh(resetTop)
-    st.icons = filterIcons(st.query)
+    st.icons = filterIcons(st.query, st.opts)
     if resetTop then
       st.top, st.cursor = 0, 1
     end
@@ -674,14 +686,16 @@ local function buildIconPicker()
   return f
 end
 
--- opts: current (icon), onPick(icon).
+-- opts: current (icon), onPick(icon), first (icons that open the list), plain (no dynamic question mark),
+-- title and hint (locale keys).
 function UI.OpenIconPicker(opts)
   if not iconPicker then
     iconPicker = buildIconPicker()
   end
   local st = iconPicker.st
   st.opts, st.current, st.query = opts, opts.current, ""
-  W.SetText(iconPicker.title, "macros.icon.title")
+  W.SetText(iconPicker.title, opts.title or "macros.icon.title")
+  W.SetText(st.hint, opts.hint or "macros.icon.hint")
   st.search.edit:SetText("")
   st.refresh(true)
   iconPicker:Show()

@@ -357,8 +357,6 @@ local function mapShareClose(how)
   mapDraft = nil
 end
 
-
-
 -- A row per function of the opt-in register that can show up (the first four and the table; the rest is in the settings
 -- tab), send and receive for its first audience. Nothing is on until the player switches it on. The two map
 -- functions are the table above the rows, which takes the room of the rows that no longer fit the window height.

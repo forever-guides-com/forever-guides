@@ -588,21 +588,6 @@ local function dressUpFunction()
   return type(f) == "function" and f or nil
 end
 
--- Into the open chat edit box, else opens the chat with the link in it.
-local function insertChatLink(link)
-  local util = rawget(_G, "ChatFrameUtil")
-  util = type(util) == "table" and util or {}
-  local insert = util.InsertLink or rawget(_G, "ChatEdit_InsertLink")
-  if type(insert) ~= "function" then
-    return
-  end
-  local ok, done = pcall(insert, link)
-  local open = util.OpenChat or rawget(_G, "ChatFrame_OpenChat")
-  if not (ok and done) and type(open) == "function" then
-    pcall(open, link)
-  end
-end
-
 -- Shift: link into the chat. Ctrl: the try-on window, only where the client has one.
 local function useCell(cell, shift, ctrl)
   local link = cell.link
@@ -613,7 +598,7 @@ local function useCell(cell, shift, ctrl)
   if ctrl and try then
     pcall(try, link)
   elseif shift then
-    insertChatLink(link)
+    ns.ItemActions.InsertText(link, true)
   end
 end
 

@@ -1,9 +1,9 @@
--- Generated data, do not edit. Data as of 2026-11-25.
+-- Generated data, do not edit. Data as of 2026-12-22.
 local _, ns = ...
 ns.Data = ns.Data or {}
 ns.Data.WellFed = {
   v = 1,
-  build = "1.60.1.71139",
+  build = "1.60.1.71619",
   names = { "Satt", "Well Fed" },
   ids = {
     19705, 19706, 19708, 19709, 19710, 19711, 24799, 24870,

@@ -9,7 +9,8 @@
 -- Nothing is sent from here: the share dialog sends after its own click, and the quest log call that pushes a
 -- quest to the group is never used (docs/TAINT-AUDIT.md).
 local _, ns = ...
-local W, L, Theme, QW, IV, QL, K = ns.W, ns.L, ns.Theme, ns.QuestChainWindow, ns.InstanceView, ns.QuestListLogic, ns.PageKit
+local W, L, Theme, QW, IV, QL, K =
+  ns.W, ns.L, ns.Theme, ns.QuestChainWindow, ns.InstanceView, ns.QuestListLogic, ns.PageKit
 
 ns.AddLocale("enUS", {
   ["questpanel.start"] = "Starts at",
@@ -450,7 +451,7 @@ end
 -- with its zone, "repeatable", the class and the quests it rules out.
 local function stepLines(step)
   if step.missing then
-    return string.format(L["questchain.missing"], step.id), ""
+    return Theme.hexText("textMuted", QW.MissingTitle(step.id)), ""
   end
   local bits =
     { step.level and string.format(L["questchain.stepLevel"], step.level) or L["questchain.stepLevelUnknown"] }
@@ -611,7 +612,8 @@ local function makeRepRow(parent)
     self.value:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, 0)
     self.name:ClearAllPoints()
     self.name:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-    local h = math.max(W.FitLabel(self.name, math.max(20, width - valueW - GAP)), math.ceil(self.value:GetStringHeight()))
+    local h =
+      math.max(W.FitLabel(self.name, math.max(20, width - valueW - GAP)), math.ceil(self.value:GetStringHeight()))
     return h + 2
   end
   return row
@@ -1081,7 +1083,8 @@ function P.Create(parent)
     local gains, need = ns.InstanceDataAccess.Reputation(q)
     local repList = {}
     for _, gain in ipairs(gains) do
-      repList[#repList + 1] = { name = factionName(gain.faction), value = string.format(L["questpanel.rep.gain"], gain.amount) }
+      repList[#repList + 1] =
+        { name = factionName(gain.faction), value = string.format(L["questpanel.rep.gain"], gain.amount) }
     end
     if need then
       repList[#repList + 1] = {
@@ -1323,9 +1326,15 @@ function P.Create(parent)
       return h
     end
     local gap = Theme.space.lg
-    self.hero:ClearAllPoints()
-    self.hero:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-    local y = self.hero:fgLayout(width) + gap
+    -- compact: the owner shows title and rewards itself (the quests tree), the panel keeps the facts and cards.
+    local compact = self.compact == true
+    self.hero:SetShown(not compact)
+    local y = 0
+    if not compact then
+      self.hero:ClearAllPoints()
+      self.hero:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+      y = self.hero:fgLayout(width) + gap
+    end
     self.kv:ClearAllPoints()
     self.kv:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
     y = y + self.kv:fgLayout(width) + gap
@@ -1333,7 +1342,7 @@ function P.Create(parent)
     local on = {
       s.goal or s.desc or s.objectives,
       s.chain or s.pre or s.preAny or s.next or s.also,
-      s.reward,
+      s.reward and not compact,
       self.nRep and self.nRep > 0,
       #self.noteList > 0,
     }

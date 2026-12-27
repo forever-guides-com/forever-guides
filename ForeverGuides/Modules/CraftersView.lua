@@ -186,34 +186,6 @@ local function recipeName(spell, r)
   return string.format(L["cv.recipe"], spell)
 end
 
-local function itemLink(id)
-  local api = g("C_Item")
-  local fn = type(api) == "table" and api.GetItemInfo or g("GetItemInfo")
-  if type(fn) ~= "function" then
-    return nil
-  end
-  local ok, _, link = pcall(fn, id)
-  return ok and type(link) == "string" and link ~= "" and link or nil
-end
-
-local function spellLink(id)
-  local api = g("C_Spell")
-  local fn = type(api) == "table" and api.GetSpellLink or g("GetSpellLink")
-  if type(fn) ~= "function" then
-    return nil
-  end
-  local ok, link = pcall(fn, id)
-  return ok and type(link) == "string" and link ~= "" and link or nil
-end
-
--- The chat link of the recipe: the item it makes, else the spell.
-local function recipeLink(spell, r, name)
-  if r and r.i then
-    return itemLink(r.i) or ("[" .. name .. "]")
-  end
-  return spellLink(spell) or ("[" .. name .. "]")
-end
-
 -- Data ------------------------------------------------------------------------------------------------------
 
 local function jobName(slug)
@@ -248,24 +220,39 @@ local function openChat(text)
   return (pcall(open, text))
 end
 
-local function recipeText()
-  local r = recipeOf(state.spell)
-  local name = recipeName(state.spell, r)
-  return recipeLink(state.spell, r, name)
+-- fn(link) with the chat link of the recipe: the item it makes (an uncached one once it has loaded), else the
+-- spell. True when fn ran at once with its result, true as well while the item is still loading.
+local function withRecipeLink(fn)
+  local spell = state.spell
+  local r = recipeOf(spell)
+  local name = recipeName(spell, r)
+  local IA = ns.ItemActions
+  local function finish(link)
+    return fn(link or ("[" .. name .. "]"))
+  end
+  if r and r.i then
+    local now, result = IA.WithLink(r.i, finish)
+    return not now or result
+  end
+  return finish(IA.SpellLink(spell))
 end
 
 function CW.Whisper(entry)
-  local line = CVL.ChatLine("whisper", entry.name, CVL.WhisperText(recipeText(), L))
-  return line ~= nil and openChat(line)
+  return withRecipeLink(function(link)
+    local line = CVL.ChatLine("whisper", entry.name, CVL.WhisperText(link, L))
+    return line ~= nil and openChat(line)
+  end)
 end
 
 -- The guild question goes through the common channel picker (Guild is its first choice while in a guild).
 function CW.GuildLine()
-  local text = CVL.GuildText(recipeText(), L)
-  if CVL.ChatLine("guild", nil, text) == nil then
-    return false
-  end
-  return ns.Share.Open("", text) ~= nil
+  return withRecipeLink(function(link)
+    local text = CVL.GuildText(link, L)
+    if CVL.ChatLine("guild", nil, text) == nil then
+      return false
+    end
+    return ns.Share.Open("", text) ~= nil
+  end)
 end
 
 local function inviteBlock(entry)

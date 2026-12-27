@@ -457,10 +457,13 @@ local function build(container)
   end
   local bossNote, questNote = newNote(), newNote()
   local bossList = ns.InstanceBossPanel.Create(body)
-  local questList = ns.QuestChainView.Create(body)
-  questList.hideToolbar = true
+  local questChain = ns.QuestChainView.Create(body)
+  questChain.hideToolbar = true
+  -- The tab: the tree of all quests and chains, the list of the direct quests as its other form.
+  local questList = ns.QuestTreeView.Create(body, questChain)
   local itemsView = ns.InstanceItemsView.Create(body)
   local access = ns.AccessView.Create(body)
+  access.graph:SetWheelTarget(view.area)
   local mapView = ns.DungeonMapView.Create(body)
 
   local infoPanel = CreateFrame("Frame", nil, body)
@@ -498,7 +501,13 @@ local function build(container)
 
   local panels = {
     bosses = { frame = bossList, fill = true, note = bossNote },
-    quests = { frame = questList, fill = true, note = questNote },
+    quests = {
+      frame = questList,
+      fill = function()
+        return not questList:TreeOn()
+      end,
+      note = questNote,
+    },
     items = {
       frame = itemsView,
       fill = function()
@@ -813,8 +822,13 @@ local function build(container)
     local id = state.inst and tonumber(params and params[3])
     if id and tab == "bosses" then
       bossList:SelectBossId(id)
+    elseif id and tab == "items" then
+      itemsView:SelectBossId(id)
     elseif id and tab == "quests" then
       questList:SelectId(id)
+    elseif id and tab == "access" then
+      access.graph:SetInstance(state.inst, id)
+      relayout()
     end
   end
   return view
@@ -826,7 +840,7 @@ local function shareEntryName(slug, tab, param)
   if not (inst and id) then
     return nil
   end
-  if tab == "bosses" then
+  if tab == "bosses" or tab == "items" then
     for _, boss in ipairs(inst.bo or {}) do
       if boss.eid == id then
         return ns.T(boss.n)

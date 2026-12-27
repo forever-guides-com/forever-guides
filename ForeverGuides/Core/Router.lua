@@ -86,6 +86,18 @@ function Router:_set(path)
   end
 end
 
+-- A page that changes what it shows by itself (a tab) moves the current route to that state: no history entry, no
+-- new page view. FG_ROUTE_RETARGETED lets the header repaint the breadcrumb. Only the same page may be targeted.
+function Router:retarget(path)
+  local id = Router.parse(path)
+  if not self.current or id ~= Router.parse(self.current) or not self.pages[id] then
+    return false
+  end
+  self.current = path
+  ns.Emit("FG_ROUTE_RETARGETED", path)
+  return true
+end
+
 -- Returns false for unknown pages; the current page stays.
 function Router:navigate(path)
   local id, params = Router.parse(path)

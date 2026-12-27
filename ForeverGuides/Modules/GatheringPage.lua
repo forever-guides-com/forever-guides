@@ -774,7 +774,7 @@ ns.RegisterPage({
   title = "page.gathering",
   subtitle = "page.gathering.sub",
   icon = ns.ICONS.gathering,
-  aliases = { "sammelpunkte", "erze", "kraeuter", "kräuter", "gathering", "nodes", "farmen", "farm", "ore", "herbs" },
+  aliases = { "sammelpunkte", "erze", "kraeuter", "kräuter", "gathering", "nodes", "ore", "herbs" },
   crumbLabel = function(param)
     local got = rawget(ns, "GatherData")
     local id = got and G.FindItem(got, param)

@@ -6,7 +6,7 @@
 -- Lines are for item tooltips (Modules/InventoryTooltip.lua appends them).
 --
 -- Rules: one line per instance, the bosses of that instance joined; an item that only sits in inst.tl gets the
--- instance with a note that no boss is known. A row marked pr (provisional) says so. A drop chance (r) is shown
+-- instance with the note "Trash", plus the mobs (row.mb) when the data names them. A row marked pr (provisional) says so. A drop chance (r) is shown
 -- only when the data carries one.
 local _, ns = ...
 
@@ -22,6 +22,8 @@ ns.AddLocale("enUS", {
   ["itemsource.header"] = "Drops from:",
   ["itemsource.line"] = "%s: %s",
   ["itemsource.noBoss"] = "no boss known",
+  ["itemsource.trash"] = "Trash",
+  ["itemsource.trashMobs"] = "Trash (%s)",
   ["itemsource.more"] = "and %d more",
   ["itemsource.moreBosses"] = "+%d",
   ["itemsource.provisional"] = "unconfirmed",
@@ -31,6 +33,8 @@ ns.AddLocale("deDE", {
   ["itemsource.header"] = "Droppt bei:",
   ["itemsource.line"] = "%s: %s",
   ["itemsource.noBoss"] = "kein Boss bekannt",
+  ["itemsource.trash"] = "Trash",
+  ["itemsource.trashMobs"] = "Trash (%s)",
   ["itemsource.more"] = "und %d weitere",
   ["itemsource.moreBosses"] = "+%d",
   ["itemsource.provisional"] = "unbestätigt",
@@ -48,7 +52,16 @@ local function text(field)
   return type(v) == "string" and v ~= "" and v or nil
 end
 
--- One entry per item id and instance: { inst = instance table, bosses = { { name, pr, r } }, tlOnly = bool }.
+local function contains(list, value)
+  for _, v in ipairs(list) do
+    if v == value then
+      return true
+    end
+  end
+  return false
+end
+
+-- One entry per item id and instance: { inst = instance table, bosses = { { name, pr, r } }, mobs = { names of the trash mobs } }.
 local function add(map, id, inst, boss, row)
   local list = map[id]
   if not list then
@@ -63,7 +76,7 @@ local function add(map, id, inst, boss, row)
     end
   end
   if not entry then
-    entry = { inst = inst, bosses = {} }
+    entry = { inst = inst, bosses = {}, mobs = {} }
     list[#list + 1] = entry
   end
   if boss then
@@ -77,6 +90,14 @@ local function add(map, id, inst, boss, row)
       pr = row.pr == 1 or row.pr == true,
       r = type(row.r) == "number" and row.r > 0 and row.r <= 100 and row.r or nil,
     }
+  else
+    entry.trash = true
+    for _, mob in ipairs(type(row.mb) == "table" and row.mb or {}) do
+      local name = text(mob)
+      if name and not contains(entry.mobs, name) then
+        entry.mobs[#entry.mobs + 1] = name
+      end
+    end
   end
 end
 
@@ -136,6 +157,8 @@ function S.Rows(itemId)
       inst = e.inst,
       bosses = {},
       noBoss = #e.bosses == 0,
+      mobs = e.mobs,
+      trash = e.trash == true,
     }
     for _, b in ipairs(e.bosses) do
       local name = text(b.boss.n)
@@ -155,8 +178,12 @@ local function percent(r)
 end
 
 local function bossText(row)
-  if row.noBoss then
+  if row.noBoss and not row.trash then
     return ns.L["itemsource.noBoss"]
+  end
+  if row.noBoss then
+    return #row.mobs > 0 and string.format(ns.L["itemsource.trashMobs"], table.concat(row.mobs, ", ", 1, math.min(#row.mobs, S.MAX_BOSSES)))
+      or ns.L["itemsource.trash"]
   end
   local names, provisional = {}, true
   for i, b in ipairs(row.bosses) do

@@ -92,6 +92,12 @@ row("hudwindows", "display", {
   pages = { "areas" },
   target = { feature = "hudwindows", card = "hudwindows.main" },
 })
+-- Not a feature of its own in the settings: the card sits in "inventory" next to the stock tooltip.
+row("gearbar", "display", {
+  nameKey = "setup.feature.gearbar",
+  switch = setting({ "settings.gearBar.enabled" }),
+  target = { feature = "inventory", card = "inventory.gearbar" },
+})
 
 -- Step "world"
 row("map", "world", {
@@ -167,7 +173,10 @@ row("selling", "helpers", {
 })
 row("items", "helpers", {
   switch = setting({ "settings.itemLevel" }),
-  options = { { key = "settings.enchantOverlay", labelKey = "ench.enable" } },
+  options = {
+    { key = "settings.enchantOverlay", labelKey = "ench.enable" },
+    { key = "settings.disenchantTip", labelKey = "tipset.disenchant", hintKey = "setup.ctl.disenchantHint" },
+  },
   target = { feature = "items", card = "items.itemlevel" },
 })
 row("inventory", "helpers", {
@@ -216,6 +225,19 @@ row("party", "party", {
   },
   target = { feature = "party", card = "party.summon" },
 })
+-- Both rows below have a card in a feature that is covered elsewhere (party row, SKIP.instances). Thanks
+-- writes to other players, so it is off by default. Writing the instance window counts as the decision of
+-- the first-instance question (InstanceRunAsk).
+row("thanks", "party", {
+  nameKey = "setup.feature.thanks",
+  switch = setting({ "settings.thanks" }),
+  target = { feature = "party", card = "party.thanks" },
+})
+row("instrun", "party", {
+  nameKey = "setup.feature.instrun",
+  switch = setting({ "settings.instRunWindow" }),
+  target = { feature = "instances", card = "instances.run" },
+})
 -- Step "social"
 row("guild", "social", {
   switch = { kind = "subaddon", id = "guildmanager" },
@@ -224,6 +246,12 @@ row("guild", "social", {
 row("contacts", "social", {
   switch = setting({ "settings.nearbyDetect" }),
   target = { feature = "contacts", card = "contacts.main" },
+})
+-- The farm session window; the card sits in the farmhud feature (SKIP.farmhud). The session counts while it is hidden.
+row("farm", "social", {
+  nameKey = "setup.feature.farm",
+  switch = setting({ "settings.farmWindow" }),
+  target = { feature = "farmhud", card = "farmhud.session" },
 })
 
 -- Features of the settings that have a step of their own, not a row: the step that covers them.
@@ -248,7 +276,7 @@ D.SKIP = {
   notes = "special wish, only the style of the note windows",
   keys = "key bindings are personal",
   mouse = "modifier keys are personal",
-  farmhud = "session only, no stored switch, opened by key",
+  farmhud = "radar HUD is session only, opened by key; the farm session has its own menu page (menu step) and /fg farm",
   sleepbag = "rare situational display, off by default, stays in the settings",
   talentframe = "only matters with an active skill order, stays in the settings",
   tooltips = "personal taste, stays in the settings",

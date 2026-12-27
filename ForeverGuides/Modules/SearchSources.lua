@@ -162,7 +162,12 @@ end)
 
 S.RegisterSource("fishing", function(add)
   for _, row in ipairs(index("fishing")) do
-    add(pair(row[1], row[2]), L["search.sub." .. row[4]], "fishing/" .. row[4] .. "/" .. row[3], { "Angeln", "Fishing" })
+    add(
+      pair(row[1], row[2]),
+      L["search.sub." .. row[4]],
+      "fishing/" .. row[4] .. "/" .. row[3],
+      { "Angeln", "Fishing" }
+    )
   end
 end, { weight = 0.9 })
 
@@ -258,7 +263,13 @@ end, { weight = 0.9 })
 S.RegisterSource("tour", function(add)
   local T = ns.Tutorials
   for _, tour in ipairs(T and T.list() or {}) do
-    add(both(tour.title), nil, tour.page and ns.Router:get(tour.page) and tour.page or "help/start", nil, { tour = tour.id })
+    add(
+      both(tour.title),
+      nil,
+      tour.page and ns.Router:get(tour.page) and tour.page or "help/start",
+      nil,
+      { tour = tour.id }
+    )
   end
 end, { weight = 0.9 })
 
@@ -297,6 +308,10 @@ ST.TABS = {
   { page = "professionroute", key = "profplan.source.standard", route = "professionroute" },
   { page = "professionroute", key = "profplan.mode.yellow", route = "professionroute" },
   { page = "professionroute", key = "profplan.mode.cheapest", route = "professionroute" },
+  { page = "gearbars", key = "gearbars.tab.bars", route = "gearbars" },
+  { page = "gearbars", key = "gearbars.tab.sets", route = "gearbars" },
+  { page = "farm", key = "farmpage.tab.session", route = "farm/session" },
+  { page = "farm", key = "farmpage.tab.hunt", route = "farm/hunt" },
 }
 
 -- Files that build a tab strip without being a page tab (windows and panels) or whose tabs are added above.
@@ -314,8 +329,11 @@ ST.TAB_FILES = {
   ["InstancesPage.lua"] = "instances",
   ["GuildPage.lua"] = "guild",
   ["ProfessionPlanView.lua"] = "professionroute",
+  ["GearBarsPage.lua"] = "gearbars",
+  ["FarmPage.lua"] = "farm",
   ["MessagePlanPage.lua"] = false,
   ["DungeonWorldMap.lua"] = false,
+  ["QuestTreeView.lua"] = false,
   ["LfgFilterPanel.lua"] = false,
   ["LfgPanelDock.lua"] = false,
   ["AuctionLink.lua"] = false,

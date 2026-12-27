@@ -316,8 +316,11 @@ function ns.AddIntro(view, key, opts)
 end
 
 -- The line under the page title: the optional page field subtitle (locale key), else the first sentence of
--- the intro of the view.
+-- the intro of the view. A view with tabs sets view.subtitleKey to the line of the tab shown.
 function ns.PageSubtitle(page, view)
+  if view and view.subtitleKey then
+    return L[view.subtitleKey]
+  end
   if page and page.subtitle then
     return L[page.subtitle]
   end
@@ -415,6 +418,7 @@ ns.ICONS = {
   proftrainers = STOCK .. "Trade_Engineering",
   vendors = STOCK .. "INV_Misc_Coin_01",
   gathering = STOCK .. "Trade_Mining",
+  farm = STOCK .. "INV_Misc_Coin_02",
   items = STOCK .. "INV_Chest_Plate06",
   macros = STOCK .. "INV_Misc_Note_01",
   character = STOCK .. "INV_Misc_Note_06",
@@ -426,6 +430,7 @@ ns.ICONS = {
   drawings = OWN_ICONS .. "drawings.png",
   calc = OWN_ICONS .. "calc.png",
   durability = OWN_ICONS .. "durability.png",
+  gearbars = STOCK .. "INV_Jewelry_Talisman_01",
   xpbar = STOCK .. "INV_Misc_PocketWatch_01",
   cursor = STOCK .. "Ability_Hunter_SniperShot",
   console = OWN_ICONS .. "console.png",

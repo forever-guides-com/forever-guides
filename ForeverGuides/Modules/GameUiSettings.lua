@@ -23,6 +23,8 @@ ns.AddLocale("enUS", {
   ["tipset.itemLevelTip"] = "Shows the item level of gear in its tooltip.",
   ["tipset.sellPrice"] = "Vendor sell price",
   ["tipset.sellPriceTip"] = "Adds the sell price where the game shows none.",
+  ["tipset.disenchant"] = "Disenchant yield",
+  ["tipset.disenchantTip"] = "Shows the materials of disenchanting, their worth and whether disenchanting, vendor or auction house pays most. Hold Shift for the full material list.",
   ["tipset.itemId"] = "Item ID",
   ["tipset.itemIdTip"] = "Adds the item ID to item tooltips.",
   ["tipset.spellId"] = "Spell ID",
@@ -81,6 +83,8 @@ ns.AddLocale("deDE", {
   ["tipset.itemLevelTip"] = "Zeigt das Itemlevel von Ausrüstung im Tooltip.",
   ["tipset.sellPrice"] = "Händler-Verkaufspreis",
   ["tipset.sellPriceTip"] = "Fügt den Verkaufspreis hinzu, wo das Spiel keinen zeigt.",
+  ["tipset.disenchant"] = "Entzauber-Ertrag",
+  ["tipset.disenchantTip"] = "Zeigt die Materialien beim Entzaubern, ihren Wert und ob Entzaubern, Händler oder Auktionshaus am meisten bringt. Mit gedrückter Umschalttaste siehst du die ganze Materialliste.",
   ["tipset.itemId"] = "Item-ID",
   ["tipset.itemIdTip"] = "Fügt die Item-ID zu Item-Tooltips hinzu.",
   ["tipset.spellId"] = "Zauber-ID",
@@ -186,6 +190,7 @@ local function itemsCard(view)
   ns.AddHeading(view, "gameui.items.heading")
   toggle(view, "tipItemLevel", { label = "tipset.itemLevel", hint = "tipset.itemLevelTip" })
   toggle(view, "tipSellPrice", { label = "tipset.sellPrice", hint = "tipset.sellPriceTip" })
+  toggle(view, "disenchantTip", { label = "tipset.disenchant", hint = "tipset.disenchantTip" })
   toggle(view, "tipItemId", { label = "tipset.itemId", hint = "tipset.itemIdTip" })
   -- Moved here from the card Inventory and the auction page, same keys.
   toggle(view, "inventoryTooltip", {

@@ -143,6 +143,8 @@ local function openTarget(go)
     ns.Main.Show(path)
   end
 end
+Changelog.TargetName = targetName
+Changelog.OpenTarget = openTarget
 
 -- The click area over a row that links somewhere: hover mark, an arrow at the right end (so the link is not
 -- only a color), a tooltip with the name of the target and one focus target for the whole row.

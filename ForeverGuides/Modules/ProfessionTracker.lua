@@ -129,6 +129,19 @@ function T.AddSettings(view)
   ns.AddHeading(view, "proftracker.heading")
   view.stack:Add(T.NewToggle(view.content), { height = 24, gap = 6 })
   ns.AddParagraph(view, "proftracker.hint", { role = "micro", color = "textMuted", gap = 6 })
+  local scan = W.Toggle(view.content, {
+    key = "auctionset.disenchantScan",
+    tooltip = "auctionset.disenchantScan",
+    tooltipText = "auctionset.disenchantScanTip",
+    get = function()
+      return ns.DisenchantScan.Enabled()
+    end,
+    set = function(v)
+      ns.Store.set("settings.disenchantScan", v == true)
+    end,
+  })
+  scan.fgId = "auctionset-disenchantScan"
+  view.stack:Add(scan, { height = 24, gap = 6 })
   local open = T.NewOpenButton(view.content, "proftracker-open", { width = 160, height = 28 })
   view.stack:Add(open, { height = 28, width = open:GetWidth() })
 end

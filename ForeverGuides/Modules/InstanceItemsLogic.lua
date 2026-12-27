@@ -5,7 +5,8 @@
 -- instance that no boss owns in the data (inst.tl), then the captured loot that fits no boss, then the quests.
 --
 -- boss.lo and inst.tl = { { id = itemId, n = "name" or { de, en }, q = quality 0-7, r = drop chance in percent,
--- pr = 1 for a preferred drop } }
+-- pr = 1 for a preferred drop, mb = { mob name or { de, en } } (trash rows: the mobs that drop it), at = 1 (trash rows:
+-- drops from every trash mob of the instance) } }
 -- (`i` is read as `id` too). Format: docs/INSTANZ-EXPORT-FORMAT.md.
 local _, ns = ...
 
@@ -52,6 +53,17 @@ local function anyShared(a, b)
   return false
 end
 
+local function mobNames(list)
+  local out = {}
+  for _, mob in ipairs(type(list) == "table" and list or {}) do
+    local name = ns.T(mob)
+    if type(name) == "string" and name ~= "" then
+      out[#out + 1] = name
+    end
+  end
+  return #out > 0 and out or nil
+end
+
 -- The loot rows of the data (boss.lo or inst.tl) as items, each id once.
 local function dataItems(rows)
   local out, seen = {}, {}
@@ -67,6 +79,8 @@ local function dataItems(rows)
         q = q and math.min(q, 7) or nil,
         rate = type(e.r) == "number" and e.r >= 0 and e.r <= 100 and e.r or nil,
         preferred = e.pr == 1 or nil,
+        mobs = mobNames(e.mb),
+        allTrash = e.at == 1 or nil,
       }
     end
   end

@@ -36,6 +36,8 @@ local ROW_PAD = 6
 local SHARE_SIZE = 20
 local GAP = 12
 local PORTRAIT = 32
+local ICON_SIZE = 28
+local SKULL = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
 local PANEL_MIN = 560
 local COLUMNS_MIN = 560
 local LIST_MIN, LIST_MAX = 220, 340
@@ -391,6 +393,17 @@ function BV.SplitLayout(view, entries, detail, width, heads)
   return y
 end
 
+-- The portrait of a creature display ID as a flat picture, a skull when the client cannot draw it.
+local function setPortrait(tex, dp)
+  local fn = rawget(_G, "SetPortraitTextureFromCreatureDisplayID")
+  if type(fn) == "function" and type(dp) == "number" and dp > 0 and pcall(fn, tex, dp) then
+    tex:SetTexCoord(0, 1, 0, 1)
+    return
+  end
+  tex:SetTexture(SKULL)
+  tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+end
+
 -- Loot view -------------------------------------------------------------------------------------------
 
 -- List entries: boss picture, name and the number of items.
@@ -437,6 +450,36 @@ local function makeDetail(view, register)
   d.none = W.Text(d, { key = "instances.items.bossNone", role = "ui", color = "textSecondary", wrap = true })
   d.hint = W.Text(d, { key = "instances.items.bossHint", role = "micro", color = "textMuted", wrap = true })
 
+  -- Round boss picture beside the name: a click opens the 3D model, the button beside it moves to the abilities
+  -- of the same boss (bosses tab).
+  d.icon = CreateFrame("Button", nil, d)
+  d.icon:SetSize(ICON_SIZE, ICON_SIZE)
+  d.icon.pic = d.icon:CreateTexture(nil, "ARTWORK")
+  d.icon.pic:SetAllPoints()
+  local iconHover = d.icon:CreateTexture(nil, "HIGHLIGHT")
+  iconHover:SetAllPoints()
+  iconHover:SetColorTexture(Theme.fillColor("hover"))
+  local function openModel()
+    if d.boss then
+      ns.BossModelWindow.Open(view.inst, d.boss)
+    end
+  end
+  d.icon:SetScript("OnClick", ns.Wrap("bossmodel-open", openModel))
+  W.AttachTooltip(d.icon, "bossmodel.view", "bossmodel.viewTip")
+  register(d.icon, openModel)
+  local function toAbilities()
+    local path = d.boss and IV.BossRoute(view.inst, d.boss, "bosses")
+    if path then
+      ns.Router:navigate(path)
+    end
+  end
+  d.abilities = W.Button(d, {
+    key = "instances.abilities",
+    width = 110,
+    height = 24,
+    onClick = toAbilities,
+  })
+
   -- Recipe drops (patterns, plans, formulas) sit behind a header of their own, collapsed at first: they are rare
   -- loot and would bury the gear.
   local head = CreateFrame("Button", nil, d)
@@ -477,14 +520,20 @@ local function makeDetail(view, register)
 
   function d:fgLayout(width)
     local inner = math.max(40, width - 2 * PAD)
+    local left = self.icon:IsShown() and ICON_SIZE + 8 or 0
+    local right = self.abilities:IsShown() and self.abilities:GetWidth() + 8 or 0
+    self.icon:ClearAllPoints()
+    self.icon:SetPoint("TOPLEFT", self, "TOPLEFT", PAD, -PAD)
+    self.abilities:ClearAllPoints()
+    self.abilities:SetPoint("TOPRIGHT", self, "TOPRIGHT", -PAD, -PAD)
     self.title:ClearAllPoints()
-    self.title:SetPoint("TOPLEFT", self, "TOPLEFT", PAD, -PAD)
-    self.title:SetWidth(inner)
+    self.title:SetPoint("TOPLEFT", self, "TOPLEFT", PAD + left, -PAD)
+    self.title:SetWidth(math.max(40, inner - left - right))
     local y = PAD + ceil(self.title) + 2
     self.count:ClearAllPoints()
-    self.count:SetPoint("TOPLEFT", self, "TOPLEFT", PAD, -y)
-    self.count:SetWidth(inner)
-    y = y + ceil(self.count) + PAD
+    self.count:SetPoint("TOPLEFT", self, "TOPLEFT", PAD + left, -y)
+    self.count:SetWidth(math.max(40, inner - left))
+    y = math.max(y + ceil(self.count), PAD + (left > 0 and ICON_SIZE or 0)) + PAD
     if self.none:IsShown() then
       self.none:ClearAllPoints()
       self.none:SetPoint("TOPLEFT", self, "TOPLEFT", PAD, -y)
@@ -554,6 +603,13 @@ function BV.Create(parent, register)
       return
     end
     f.detail:Show()
+    local boss = group.boss
+    f.detail.boss = boss
+    f.detail.icon:SetShown(boss ~= nil)
+    f.detail.abilities:SetShown(boss ~= nil and IV.BossRoute(f.inst, boss, "bosses") ~= nil)
+    if boss then
+      setPortrait(f.detail.icon.pic, ns.BossModelWindow.DisplayId(f.inst, boss))
+    end
     local text = titleOf(group)
     f.detail.title:SetText(text)
     f.detail.count:SetText(countText(group))
@@ -592,6 +648,9 @@ function BV.Create(parent, register)
     local out = {}
     for i = 1, self.entries.used do
       out[#out + 1] = self.entries.list[i]
+    end
+    if self.detail:IsShown() and self.detail.icon:IsShown() then
+      out[#out + 1] = self.detail.icon
     end
     local plain = self.rows.used - self.recipeRows
     for i = 1, self.rows.used do

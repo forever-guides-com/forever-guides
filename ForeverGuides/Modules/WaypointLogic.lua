@@ -352,6 +352,43 @@ function WL.formatLine(wp)
   return string.format("/way #%d %s %s %s", wp.map, WL.fmtPercent(wp.x), WL.fmtPercent(wp.y), wp.title)
 end
 
+-- The client's own map pin link: it sets the pin on click and opens the map. Coordinates are
+-- fractions times 10000 as integers. nil when the waypoint has no usable map id.
+function WL.mapPinLink(wp)
+  if type(wp) ~= "table" or not finite(wp.x) or not finite(wp.y) then
+    return nil
+  end
+  local map = wp.map
+  if type(map) ~= "number" or not finite(map) or map <= 0 or map % 1 ~= 0 then
+    return nil
+  end
+  local label = rawget(_G, "MAP_PIN_HYPERLINK")
+  if type(label) ~= "string" or label == "" then
+    label = ns.GetActiveLocale and ns.GetActiveLocale() == "de" and "Kartenmarkierung" or "Map Pin Location"
+  end
+  -- The client constant may carry an icon escape (|A...|a); a bracket label cannot hold it.
+  label = label:gsub("|A.-|a", ""):gsub("[%c|%[%]]", ""):match("^%s*(.-)%s*$")
+  if label == "" then
+    label = "Map Pin Location"
+  end
+  local function units(v)
+    return math.floor(U.clamp(v, 0, 1) * 10000 + 0.5)
+  end
+  return string.format("|cffffff00|Hworldmap:%d:%d:%d|h[%s]|h|r", map, units(wp.x), units(wp.y), label)
+end
+
+-- Chat message for one waypoint: the pin link, then the title as text. The title is cut to
+-- MAX_TITLE characters (at most 160 bytes), so the message stays under the 255 byte chat limit.
+-- nil when there is no link to build.
+function WL.chatText(wp)
+  local link = WL.mapPinLink(wp)
+  if not link then
+    return nil
+  end
+  local title = cleanText(wp.title, WL.MAX_TITLE)
+  return title == "" and link or link .. " " .. title
+end
+
 function WL.exportText(list)
   local lines = {}
   for _, wp in ipairs(list) do

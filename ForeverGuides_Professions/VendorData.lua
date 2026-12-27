@@ -1,7 +1,7 @@
--- Generated data, do not edit. Data as of 2026-11-25.
+-- Generated data, do not edit. Data as of 2026-12-22.
 ForeverGuides.VendorData = {
   v = 1,
-  build = "1.60.1.71139",
+  build = "1.60.1.71619",
   -- bit i (from 1) of a profession mask is the slug at position i
   professions = { "alchemy", "blacksmithing", "cooking", "enchanting", "engineering", "first-aid", "fishing", "herbalism", "leatherworking", "mining", "skinning", "tailoring" },
   -- [map id] = English zone name (the client names the maps in its language)

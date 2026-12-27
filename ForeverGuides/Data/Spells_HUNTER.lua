@@ -1,4 +1,4 @@
--- Generated data, do not edit. Data as of 2026-11-09.
+-- Generated data, do not edit. Data as of 2026-12-09.
 -- Spell catalog of HUNTER: one entry per rank.
 local _, ns = ...
 ns.Data = ns.Data or {}
@@ -1953,7 +1953,7 @@ ns.Data.Spells.HUNTER = {
     fid=132204,
     i="ability_hunter_quickshot",
     id=19464,
-    k="talent",
+    k="passive",
     n={de="Verbesserter Schlangenbiss",en="Improved Serpent Sting"},
   },
   {

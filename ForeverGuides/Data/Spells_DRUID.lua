@@ -1,4 +1,4 @@
--- Generated data, do not edit. Data as of 2026-11-24.
+-- Generated data, do not edit. Data as of 2026-12-09.
 -- Spell catalog of DRUID: one entry per rank.
 local _, ns = ...
 ns.Data = ns.Data or {}
@@ -1316,7 +1316,7 @@ ns.Data.Spells.DRUID = {
     i="spell_nature_starfall",
     id=16821,
     k="talent",
-    n={de="Verbessertes Mondfeuer",en="Moon and Stars"},
+    n={de="Mond und Sterne",en="Moon and Stars"},
   },
   {
     fid=136096,
@@ -2453,7 +2453,7 @@ ns.Data.Spells.DRUID = {
     i="spell_nature_abolishmagic",
     id=16814,
     k="talent",
-    n={de="Verbesserter Zorn",en="Starlight Wrath"},
+    n={de="Zorn des Sternenlichts",en="Starlight Wrath"},
   },
   {
     c={"DRUID","HUNTER","MAGE","PRIEST","SHAMAN","WARLOCK","WARRIOR"},

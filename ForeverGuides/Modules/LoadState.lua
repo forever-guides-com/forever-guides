@@ -216,6 +216,12 @@ function LS.Get()
   return state
 end
 
+-- The character key ("Name-Realm") alone: reads no other state, so callers outside the subscribers ask no
+-- instance or group question of the game.
+function LS.Character()
+  return readCharacter()
+end
+
 -- Reads everything again and tells the subscribers (a host calls this after a loading screen).
 function LS.Resync()
   readAll()

@@ -67,6 +67,10 @@ SCL.PAGES = {
   "wishlist",
   "mounts",
   "legendaries",
+  "farm",
+  "gearbars",
+  "gearplan",
+  "messageplan",
 }
 
 -- Append only as well: tabs, classes and professions that appear as a part of a route.
@@ -101,6 +105,8 @@ SCL.WORDS = {
   "mining",
   "skinning",
   "tailoring",
+  "session",
+  "search",
 }
 
 -- What the parts after the page mean, per page and position. Without an entry a part is a plain value:

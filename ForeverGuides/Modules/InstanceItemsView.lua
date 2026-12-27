@@ -17,7 +17,9 @@ ns.AddLocale("enUS", {
   ["instances.items.count.other"] = "%d items",
   ["instances.items.bossNone"] = "Loot not recorded yet",
   ["instances.items.bossHint"] = "Loot is added when you record or export it.",
-  ["instances.items.group.instance"] = "More loot of the instance",
+  ["instances.items.group.instance"] = "Trash",
+  ["instances.items.trashAll"] = "All trash",
+  ["instances.items.mobsMore"] = "%s +%d",
   ["instances.items.group.extra"] = "More recorded loot",
   ["instances.items.group.quests"] = "Quests",
   ["instances.items.sourceQuest"] = "Quest",
@@ -40,7 +42,9 @@ ns.AddLocale("deDE", {
   ["instances.items.count.other"] = "%d Items",
   ["instances.items.bossNone"] = "Beute noch nicht erfasst",
   ["instances.items.bossHint"] = "Beute erscheint, sobald du sie erfasst oder exportierst.",
-  ["instances.items.group.instance"] = "Weitere Beute der Instanz",
+  ["instances.items.group.instance"] = "Trash",
+  ["instances.items.trashAll"] = "Alle Trash-Gegner",
+  ["instances.items.mobsMore"] = "%s +%d",
   ["instances.items.group.extra"] = "Weitere erfasste Beute",
   ["instances.items.group.quests"] = "Quests",
   ["instances.items.sourceQuest"] = "Quest",
@@ -129,6 +133,8 @@ local function makeItemRow(view)
   row.bossHost:SetSize(BOSS_ICON, BOSS_ICON)
   row.bossPic = row.bossHost:CreateTexture(nil, "ARTWORK")
   row.bossPic:SetAllPoints()
+  -- A click on the mark opens the 3D model of the boss.
+  row.bossModel = ns.BossModelWindow.Hotspot(row, row.bossHost)
   row.meta = W.Text(row, { role = "micro", color = "textSecondary", wrap = true })
   local hover = row:CreateTexture(nil, "HIGHLIGHT")
   hover:SetAllPoints()
@@ -198,6 +204,18 @@ local function makeItemRow(view)
   return row
 end
 
+local MAX_MOBS = 3
+
+-- Source line of a trash item: the mobs that drop it, "all trash", else the group title.
+local function trashLabel(item)
+  local mobs = item.mobs
+  if mobs then
+    local shown = table.concat(mobs, ", ", 1, math.min(#mobs, MAX_MOBS))
+    return #mobs > MAX_MOBS and string.format(L["instances.items.mobsMore"], shown, #mobs - MAX_MOBS) or shown
+  end
+  return item.allTrash and L["instances.items.trashAll"] or L["instances.items.group.instance"]
+end
+
 local function sourceLabel(item)
   local group = item.group
   if group.kind == "boss" then
@@ -205,7 +223,7 @@ local function sourceLabel(item)
   elseif group.kind == "quests" then
     return L["instances.items.sourceQuest"]
   elseif group.kind == "instance" then
-    return L["instances.items.group.instance"]
+    return trashLabel(item)
   end
   return item.source or L["instances.items.unknownSource"]
 end
@@ -250,6 +268,7 @@ local function paintItemRow(row, item, flat, inst)
   row.boss:SetShown(flat)
   local boss = flat and item.group.kind == "boss" and item.group.boss or nil
   row.bossMarked = boss ~= nil
+  row.bossModel:SetBoss(inst, boss)
   if boss then
     IV.PaintBossImage(row.bossHost, row.bossPic, inst, boss)
   else
@@ -498,6 +517,20 @@ function IIV.Create(parent)
     if self.onChange then
       self.onChange()
     end
+  end
+
+  -- Chooses the loot of the boss with this encounter ID in the by-boss view (route instances/<slug>/items/<eid>).
+  function f:SelectBossId(id)
+    for _, group in ipairs(self.model and self.model.groups or {}) do
+      if group.boss and group.boss.eid == id then
+        if self.view ~= "boss" then
+          self:SetView("boss")
+        end
+        self.bossView:Select(group)
+        return true
+      end
+    end
+    return false
   end
 
   -- inst, faction ("A", "H" or nil) like the other lists of the page.

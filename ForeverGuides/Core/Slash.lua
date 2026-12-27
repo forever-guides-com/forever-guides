@@ -305,8 +305,22 @@ end)
 register("inventory", function(rest)
   ns.InventoryDiag.Slash(rest)
 end)
+register("gearset", function(rest)
+  ns.GearProfiles.Slash(rest)
+end)
+register("gearbar", function(rest)
+  local word = (rest or ""):lower()
+  if word:find("^check") or word:find("^pruefen") then
+    ns.GearBar.Check()
+  else
+    ns.GearBar.ToggleEdit()
+  end
+end)
 register("inspect", function()
   ns.Main.Show("inspect")
+end)
+register("instrun", function(rest)
+  ns.InstanceRun.Slash(rest)
 end)
 register("talents", function(rest)
   if not areaHelp(rest, "talents") then
@@ -351,6 +365,22 @@ end)
 register("vendors", function(rest)
   local slug = ns.ProfessionRouteLogic.SlugFromText(rest)
   ns.Main.Show(slug and "vendors/" .. slug or "vendors")
+end)
+-- "/fg farm start" and the other session words run the farm session, "hunt <item>" hunts an item and "hunt" alone or
+-- "search <text>" opens the Hunt tab, nothing opens the session tab. Any other text stays an item of the gathering page, as "/fg farm copper" always did.
+register("farm", function(rest)
+  local text = ns.U.trim((tostring(rest or ""):gsub("/", " ")))
+  local cut = text:find("%s")
+  local word, query = (cut and text:sub(1, cut - 1) or text):lower(), cut and ns.U.trim(text:sub(cut + 1)) or ""
+  if word == "search" or word == "suche" or (word == "hunt" and query == "") then
+    ns.FarmPage.Open("hunt", query)
+  elseif ns.FarmSession.IsVerb(rest) then
+    ns.FarmSession.Slash(rest)
+  elseif text == "" then
+    ns.FarmPage.Open("session")
+  else
+    ns.Main.Show("gathering/" .. text)
+  end
 end)
 register("gathering", function(rest)
   local item = ns.U.trim((tostring(rest or ""):gsub("/", " ")))

@@ -249,6 +249,9 @@ local function centerText(text)
   return (pcall(add, frame, text, info))
 end
 
+-- Center line for modules that raise their own message (the gear bar).
+A.Center = centerText
+
 local function lineOf(def, ctx)
   if type(ctx) == "table" and type(ctx.text) == "string" then
     return ctx.text

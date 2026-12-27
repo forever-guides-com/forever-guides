@@ -179,7 +179,7 @@ ns.AddLocale("enUS", {
   ["dock.empty"] = "Compact mode: route and trainer reminder follow.",
   ["dock.open"] = "Open main window",
   ["dock.toggle"] = "Compact window",
-  ["minimap.tooltip"] = "Left-click: open/close\nRight-click: settings\nDrag: move",
+  ["minimap.tooltip"] = "Left-click: open/close\n{key:minimapFarm}: Farm page\nRight-click: settings\nDrag: move",
 
   ["binding.toggle"] = "Show/hide window",
   ["binding.search"] = "Search",

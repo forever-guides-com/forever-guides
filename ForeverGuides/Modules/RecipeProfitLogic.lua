@@ -3,7 +3,7 @@
 --
 -- env.price(itemId)       -> unit copper, age (whole days), old   reagent price at the auction house
 -- env.sellPrice(itemId)   -> unit copper, age, old                lowest fresh price of the crafted item
--- env.vendorPrice(itemId) -> unit copper                          cheapest unconditional vendor price
+-- env.vendorPrice(itemId) -> unit copper                          cheapest unlimited, unconditional vendor price
 -- env.yieldOf(spell)      -> pieces one craft makes (default 1)
 -- env.vendorSellOf(spell) -> vendor sell value of one craft in copper
 local _, ns = ...

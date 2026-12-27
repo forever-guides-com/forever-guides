@@ -22,6 +22,7 @@ Guard.FEATURES = {
   "autoSocialAcceptGuild",
   "autoSocialAcceptContacts",
   "autoRoleCheck",
+  "thanks",
 }
 -- One helper with several switches: it runs while any of them is on and switches all of them off
 -- after repeated errors.
@@ -52,6 +53,7 @@ ns.AddLocale("enUS", {
   ["auto.name.autoSocialAcceptContacts"] = "Contacts may invite me",
   ["auto.name.autoInvite"] = "Accepting invites",
   ["auto.name.autoRoleCheck"] = "Auto role check",
+  ["auto.name.thanks"] = "Thanks for buffs",
   ["auto.hint.autoRepair"] = "Repairs at the vendor by itself.\nHold %s to stop it.",
   ["auto.hint.autoSummon"] = "Accepts summons after a delay.\nHold %s to stop it.",
   ["auto.hint.autoResurrect"] = "Accepts resurrections of friends.\nHold %s to stop it.",
@@ -63,6 +65,7 @@ ns.AddLocale("enUS", {
   ["auto.hint.autoSocialAcceptGuild"] = "Accepts group invites of guild members.\nNot while you are queued.\nHold %s to stop it.",
   ["auto.hint.autoSocialAcceptContacts"] = "Accepts group invites of your contacts.\nThe list also holds strangers from trade and groups.\nNot while you are queued.\nHold %s to stop it.",
   ["auto.hint.autoRoleCheck"] = "Confirms role checks with your saved roles.\nNothing happens without a saved role.\nHold %s to stop it.",
+  ["auto.hint.thanks"] = "Thanks players who buff you.\nHold %s to stop it.",
   ["auto.off"] = "%s switched off after %d errors, see /fg errors",
 })
 ns.AddLocale("deDE", {
@@ -81,6 +84,7 @@ ns.AddLocale("deDE", {
   ["auto.name.autoSocialAcceptContacts"] = "Kontakte dürfen einladen",
   ["auto.name.autoInvite"] = "Einladungen annehmen",
   ["auto.name.autoRoleCheck"] = "Auto-Rollenabfrage",
+  ["auto.name.thanks"] = "Danke für Buffs",
   ["auto.hint.autoRepair"] = "Repariert beim Händler von selbst.\nHalte %s gedrückt, um es zu stoppen.",
   ["auto.hint.autoSummon"] = "Nimmt Beschwörungen nach einer Pause an.\nHalte %s gedrückt, um es zu stoppen.",
   ["auto.hint.autoResurrect"] = "Nimmt Wiederbelebungen von Freunden an.\nHalte %s gedrückt, um es zu stoppen.",
@@ -92,6 +96,7 @@ ns.AddLocale("deDE", {
   ["auto.hint.autoSocialAcceptGuild"] = "Nimmt Einladungen von Gildenmitgliedern an.\nNicht während einer Warteschlange.\nHalte %s gedrückt, um es zu stoppen.",
   ["auto.hint.autoSocialAcceptContacts"] = "Nimmt Einladungen deiner Kontakte an.\nDie Liste enthält auch Fremde aus Handel und Gruppen.\nNicht während einer Warteschlange.\nHalte %s gedrückt, um es zu stoppen.",
   ["auto.hint.autoRoleCheck"] = "Bestätigt Rollenabfragen mit deinen gespeicherten Rollen.\nOhne gespeicherte Rolle passiert nichts.\nHalte %s gedrückt, um es zu stoppen.",
+  ["auto.hint.thanks"] = "Dankt Spielern, die dich buffen.\nHalte %s gedrückt, um es zu stoppen.",
   ["auto.off"] = "%s ausgeschaltet nach %d Fehlern, siehe /fg fehler",
 })
 

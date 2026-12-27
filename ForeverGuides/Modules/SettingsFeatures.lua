@@ -71,7 +71,10 @@ SF.FEATURES = {
   feature("durability", "display", { { "durability.main", "dur.set.heading" } }),
   feature("sleepbag", "display", { { "sleepbag.main", "sleepbag.set.heading" } }),
   feature("talentframe", "display", { { "talentframe.main", "talentframe.set.heading" } }),
-  feature("farmhud", "display", { { "farmhud.main", "farmhud.set.heading" } }),
+  feature("farmhud", "display", {
+    { "farmhud.main", "farmhud.set.heading" },
+    { "farmhud.session", "farm.set.heading" },
+  }),
   feature("hudwindows", "display", { { "hudwindows.main", "settings.feature.hudwindows" } }),
 
   feature("tooltips", "game", {
@@ -117,6 +120,7 @@ SF.FEATURES = {
   feature("instances", "world", {
     { "instances.reset", "ireset.set.heading" },
     { "instances.display", "instdisp.set.heading" },
+    { "instances.run", "instrun.set.heading" },
   }),
   feature("bosses", "world", { { "bosses.progress", "bossreset.set.heading" } }),
 
@@ -134,7 +138,10 @@ SF.FEATURES = {
     { "items.itemlevel", "ilvl.heading" },
     { "items.inspect", "gs.setting.heading" },
   }),
-  feature("inventory", "trade", { { "inventory.stock", "inv.set.heading" } }),
+  feature("inventory", "trade", {
+    { "inventory.stock", "inv.set.heading" },
+    { "inventory.gearbar", "gearbar.set.heading" },
+  }),
   feature("loot", "trade", { { "loot.main", "loot.heading" }, { "loot.fast", "fastloot.card" } }),
 
   feature("chatname", "chat", {
@@ -162,6 +169,7 @@ SF.FEATURES = {
   feature("party", "party", {
     { "party.summon", "auto.card.summon" },
     { "party.duels", "auto.card.duels" },
+    { "party.thanks", "thanks.set.heading" },
   }),
   feature("guild", "party", {
     { "guild.enable", "subaddon.guildmanager.title" },
@@ -207,6 +215,7 @@ SF.CONTROLS = {
   ["xpbar.set.show"] = "xpbar.main",
   ["cursor.set.enabled"] = "cursor.main",
   ["farmhud.set.enabled"] = "farmhud.main",
+  ["gearbar.set.enabled"] = "inventory.gearbar",
   ["farmhud.set.scale"] = "farmhud.main",
   ["farmhud.set.zoom"] = "farmhud.main",
   ["sparkles.cfg.openWindow"] = "gathering.sparkles.kinds",
@@ -237,6 +246,7 @@ SF.CONTROL_IDS = {
   ["settings.scale"] = "setting-scale",
   ["settings.resetWindow"] = "button-settings-resetWindow",
   ["farmhud.set.enabled"] = "farmhud-set-enabled",
+  ["gearbar.set.enabled"] = "gearbar-enabled",
   ["farmhud.set.scale"] = "farmhud-set-scale",
   ["farmhud.set.zoom"] = "farmhud-set-zoom",
   ["sparkles.cfg.openWindow"] = "sparkles-kind-open",
@@ -312,6 +322,14 @@ SF.MORE = {
   ["map.navigation"] = {
     "setting-navBeamHeight",
     "setting-navSize",
+  },
+  ["instances.run"] = {
+    "instrun-raids",
+    "instrun-solo",
+    "instrun-rares",
+    "instrun-locked",
+    "instrun-askReset",
+    "instrun-scale",
   },
   ["map.rares"] = {
     "setting-rareMapPins",
@@ -395,6 +413,8 @@ SF.MORE = {
     "xpbar-set-chatGuild",
     "xpbar-set-chatSay",
     "xpbar-set-autoPause",
+    "xpbar-set-idlePause",
+    "xpbar-set-idleAfter",
     "xpbar-set-newSession",
     "xpbar-set-combat",
     "xpbar-set-maxLevel",
@@ -406,6 +426,10 @@ SF.MORE = {
     "durability-red",
     "durability-onlyBelow",
     "durability-onlyBelowPct",
+  },
+  ["farmhud.session"] = {
+    "farm-set-locked",
+    "farm-set-idle",
   },
   ["farmhud.main"] = {
     "farmhud-set-strata",
@@ -479,6 +503,29 @@ SF.MORE = {
     "inventory-bagFreeSlots",
     "inventory-rescan",
     "inventory-clear",
+  },
+  ["inventory.gearbar"] = {
+    "gearbar-combatWeaponSwap",
+    "gearbar-showFishingPoles",
+    "gearbar-showProfessionItems",
+    "gearbar-rotationRings",
+    "gearbar-rotationMin",
+    "gearbar-mountSlot",
+    "gearbar-mountNoInstance",
+    "gearbar-mountNoPvp",
+    "gearbar-mountNoTarget",
+    "gearbar-gatherHerbs",
+    "gearbar-gatherMining",
+    "gearbar-gatherSkinning",
+    "gearbar-argentSlot",
+    "gearbar-alertSoon",
+    "gearbar-alertSoonSeconds",
+    "gearbar-alertChat",
+    "gearbar-alertCenter",
+    "gearbar-alertSound",
+    "gearbar-alertFlash",
+    "gearbar-setSwitchSpec",
+    "gearbar-specSwitchSet",
   },
   ["chatname.main"] = {
     "chatname-style",
@@ -560,6 +607,12 @@ SF.MORE = {
     "auto-autoResurrectNoCombat",
     "auto-autoReleaseDelay",
   },
+  ["party.thanks"] = {
+    "thanks-cooldown",
+    "thanks-noInstance",
+    "thanks-strangers",
+    "thanks-preview",
+  },
   ["foreverchat.options"] = {
     "chat-set-localChat",
     "chat-set-archive",
@@ -628,9 +681,13 @@ SF.MORE = {
     "keys-rosterNote",
     "keys-rareFoundMove",
     "keys-farmHudBlipTips",
+    "keys-gearLock",
+    "keys-gearPriority",
+    "keys-gearPick",
     "keys-farmHudRareClick",
     "keys-mapRoutePoint",
     "keys-mapMenu",
+    "keys-minimapFarm",
     "keys-reset-all",
   },
   ["fishing.hub"] = {

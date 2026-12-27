@@ -53,7 +53,7 @@ end
 
 local function enabled()
   local s = ns.db and ns.db.settings
-  return not s or s.bossResetPrompt ~= false
+  return s ~= nil and s.bossResetPrompt == true
 end
 
 -- The Data.Instances entry of an instance ID.

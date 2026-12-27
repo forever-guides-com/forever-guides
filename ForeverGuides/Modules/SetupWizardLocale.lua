@@ -56,11 +56,13 @@ ns.AddLocale("enUS", {
 
   -- Step display
   ["setup.step.display"] = "On-screen displays",
-  ["setup.step.display.text"] = "Ring, experience bar, durability and your own windows.",
+  ["setup.step.display.text"] = "Ring, experience bar, durability, gear bars and your own windows.",
   ["setup.feature.cursor.text"] = "A ring around the pointer. Off: the ring stops.",
   ["setup.feature.xpbar.text"] = "Your own experience bar. Off: the bar is closed.",
   ["setup.feature.durability.text"] = "Gear durability. Off hides only the menu entry.",
   ["setup.feature.hudwindows.text"] = "Your own windows. Off hides only the menu entry.",
+  ["setup.feature.gearbar"] = "Gear bars",
+  ["setup.feature.gearbar.text"] = "Worn items on bars, hover to swap, click to use.",
 
   -- Step world
   ["setup.step.world"] = "Map and game world",
@@ -99,11 +101,18 @@ ns.AddLocale("enUS", {
 
   -- Step party
   ["setup.step.party"] = "Group and guild",
-  ["setup.step.party.text"] = "Invites and helpers in the group.",
-  ["setup.step.social"] = "Guild and contacts",
-  ["setup.step.social.text"] = "The guild manager and players near you.",
+  ["setup.step.party.text"] = "Invites, thanks and the progress window in the group.",
+  ["setup.step.social"] = "Guild, contacts and farming",
+  ["setup.step.social.text"] = "The guild manager, players near you and the farm session.",
   ["setup.feature.invites.text"] = "Invite to the group by whisper, with a keyword.",
   ["setup.feature.party.text"] = "You decide each answer on its own.",
+  ["setup.feature.thanks"] = "Thanks for buffs",
+  ["setup.feature.thanks.text"] = "Thanks by emote when someone buffs you.",
+  ["setup.feature.instrun"] = "Instance progress",
+  ["setup.feature.instrun.text"] = "A window in dungeons and raids with bosses, time and loot.",
+  ["setup.feature.farm"] = "Farm session",
+  ["setup.feature.farm.text"] = "A window with kills, loot and value per hour while you farm.",
+  ["setup.ctl.disenchantHint"] = "Shows the materials of disenchanting and what pays most.",
   ["setup.feature.guild.text"] = "Guild tools for officers. Off takes effect after /reload.",
   ["setup.feature.contacts.text"] = "Spots nearby players for your contacts.",
   ["setup.ctl.inviteWords"] = "Keywords for the group invite",
@@ -181,11 +190,13 @@ ns.AddLocale("deDE", {
 
   -- Step display
   ["setup.step.display"] = "Anzeigen im Spiel",
-  ["setup.step.display.text"] = "Ring, Erfahrungsleiste, Haltbarkeit und eigene Fenster.",
+  ["setup.step.display.text"] = "Ring, Erfahrungsleiste, Haltbarkeit, Ausrüstungsleisten und eigene Fenster.",
   ["setup.feature.cursor.text"] = "Ein Ring um den Mauszeiger. Aus: Ring läuft nicht.",
   ["setup.feature.xpbar.text"] = "Eigene Erfahrungsleiste. Aus: Leiste zu.",
   ["setup.feature.durability.text"] = "Haltbarkeit der Ausrüstung. Aus blendet nur das Menü aus.",
   ["setup.feature.hudwindows.text"] = "Eigene Fenster. Aus blendet nur das Menü aus.",
+  ["setup.feature.gearbar"] = "Ausrüstungsleisten",
+  ["setup.feature.gearbar.text"] = "Angelegte Items auf Leisten, Ersatz per Mauszeiger.",
 
   -- Step world
   ["setup.step.world"] = "Karte und Spielwelt",
@@ -224,11 +235,18 @@ ns.AddLocale("deDE", {
 
   -- Step party
   ["setup.step.party"] = "Gruppe und Gilde",
-  ["setup.step.party.text"] = "Einladungen und Hilfen in der Gruppe.",
-  ["setup.step.social"] = "Gilde und Kontakte",
-  ["setup.step.social.text"] = "Der Gildenmanager und Spieler in deiner Nähe.",
+  ["setup.step.party.text"] = "Einladungen, Dank und das Fortschrittsfenster in der Gruppe.",
+  ["setup.step.social"] = "Gilde, Kontakte und Farmen",
+  ["setup.step.social.text"] = "Der Gildenmanager, Spieler in deiner Nähe und die Farm-Sitzung.",
   ["setup.feature.invites.text"] = "Per Flüstern in die Gruppe einladen, mit Stichwort.",
   ["setup.feature.party.text"] = "Du entscheidest jede Antwort einzeln.",
+  ["setup.feature.thanks"] = "Danke für Buffs",
+  ["setup.feature.thanks.text"] = "Dankt per Emote, wenn dich jemand bufft.",
+  ["setup.feature.instrun"] = "Instanz-Fortschritt",
+  ["setup.feature.instrun.text"] = "Fenster in Dungeons und Raids: Bosse, Zeit, Beute.",
+  ["setup.feature.farm"] = "Farm-Sitzung",
+  ["setup.feature.farm.text"] = "Fenster mit Kills, Beute und Wert pro Stunde beim Farmen.",
+  ["setup.ctl.disenchantHint"] = "Zeigt Entzauber-Materialien und den besten Weg.",
   ["setup.feature.guild.text"] = "Gildenwerkzeuge für Offiziere. Aus wirkt nach /reload.",
   ["setup.feature.contacts.text"] = "Erkennt Spieler in der Nähe für die Kontakte.",
   ["setup.ctl.inviteWords"] = "Stichwörter für die Gruppeneinladung",

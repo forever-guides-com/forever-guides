@@ -474,11 +474,26 @@ sections[#sections + 1] = {
   q = 4,
   sid = 241,
   title = {de="Schuppe der Götter",en="Scale of the Gods"},
-  u = true,
   b = {{n=2,s=18681},{n=2,s=1308237}},
   i = {
-    {id=278476,sl=12},
-    {id=17064,n={de="Splitter der Schuppe",en="Shard of the Scale"},sl=12},
+    {id=278476,n={de="Bark of the Scale",en="Bark of the Scale"},sl=12},
+    {id=17064,n={de="Shard of the Scale",en="Shard of the Scale"},s={{b={de="Onyxia",en="Onyxia"},k="b",p="Onyxia's Lair"}},sl=12},
+  },
+}
+
+sections[#sections + 1] = {
+  cat = "raid",
+  id = "s261",
+  lv = 60,
+  q = 4,
+  sid = 261,
+  title = {de="Seele des Eskhandar",en="Spirit of Eskhandar"},
+  b = {{n=2,s=1298478},{n=3,s=1314828},{n=4,s=22648}},
+  i = {
+    {id=18203,n={de="Eskhandar's Right Claw",en="Eskhandar's Right Claw"},s={{b={de="Sylvestris Dusksong",en="Sylvestris Dusksong"},k="b",p="Hyjal Summit"}},sl=21},
+    {id=18202,n={de="Eskhandar's Left Claw",en="Eskhandar's Left Claw"},s={{b={de="Bandalar",en="Bandalar"},k="b",p="Hyjal Summit"}},sl=22},
+    {id=18204,n={de="Eskhandar's Pelt",en="Eskhandar's Pelt"},s={{b={de="Frostheuler",en="Chillhowl"},k="b",p="The Barrow Deeps"}},sl=16},
+    {id=18205,n={de="Eskhandar's Collar",en="Eskhandar's Collar"},s={{b={de="Onyxia",en="Onyxia"},k="b",p="Onyxia's Lair"}},sl=2},
   },
 }
 
@@ -2007,25 +2022,5 @@ sections[#sections + 1] = {
     {id=21403,n={de="Umhang des unsichtbaren Pfads",en="Cloak of the Unseen Path"},sl=16},
     {id=21401,n={de="Sense des unsichtbaren Pfads",en="Scythe of the Unseen Path"},sl=13},
     {id=21402,n={de="Siegel des unsichtbaren Pfads",en="Signet of the Unseen Path"},sl=11},
-  },
-}
-
-sections[#sections + 1] = {
-  at = "plate",
-  cat = "dungeon",
-  id = "s511",
-  q = 4,
-  sid = 511,
-  title = {de="Schlachtrüstung des Heldentums",en="Battlegear of Heroism"},
-  b = {{n=2,s=18679},{n=4,s=27419},{n=6,s=14049},{n=8,s=14803}},
-  i = {
-    {id=21994,n={de="Gürtel des Heldentums",en="Belt of Heroism"},q=3,s={{f="A",k="q",m=1455,n={de="Die angemessene Entlohnung",en="Just Compensation"},p="Stratholme",q=8937,x=0.435,y=0.526},{f="H",k="q",m=1454,n={de="Die angemessene Entlohnung",en="Just Compensation"},p="Stratholme",q=8944,x=0.35,y=0.383}},sl=6},
-    {id=21995,n={de="Stiefel des Heldentums",en="Boots of Heroism"},sl=8},
-    {id=21996,n={de="Armschienen des Heldentums",en="Bracers of Heroism"},q=3,s={{f="A",k="q",m=1455,n={de="Ein aufrichtiges Angebot",en="An Earnest Proposition"},p="Lower Blackrock Spire",q=8912,x=0.435,y=0.526},{f="H",k="q",m=1454,n={de="Ein aufrichtiges Angebot",en="An Earnest Proposition"},p="Lower Blackrock Spire",q=8920,x=0.35,y=0.383}},sl=9},
-    {id=21997,n={de="Brustplatte des Heldentums",en="Breastplate of Heroism"},s={{f="A",k="q",m=1455,n={de="Das Beste gibt's zum Schluss",en="Saving the Best for Last"},p="Upper Blackrock Spire",q=9006,x=0.435,y=0.526},{f="H",k="q",m=1454,n={de="Das Beste gibt's zum Schluss",en="Saving the Best for Last"},p="Upper Blackrock Spire",q=9013,x=0.35,y=0.383}},sl=5},
-    {id=21998,n={de="Stulpen des Heldentums",en="Gauntlets of Heroism"},s={{f="A",k="q",m=1455,n={de="Die angemessene Entlohnung",en="Just Compensation"},p="Stratholme",q=8937,x=0.435,y=0.526},{f="H",k="q",m=1454,n={de="Die angemessene Entlohnung",en="Just Compensation"},p="Stratholme",q=8944,x=0.35,y=0.383}},sl=10},
-    {id=21999,n={de="Helm des Heldentums",en="Helm of Heroism"},s={{f="A",k="q",m=1455,n={de="Das Beste gibt's zum Schluss",en="Saving the Best for Last"},p="Upper Blackrock Spire",q=9006,x=0.435,y=0.526},{f="H",k="q",m=1454,n={de="Das Beste gibt's zum Schluss",en="Saving the Best for Last"},p="Upper Blackrock Spire",q=9013,x=0.35,y=0.383}},sl=1},
-    {id=22000,n={de="Beinplatten des Heldentums",en="Legplates of Heroism"},q=3,sl=7},
-    {id=22001,n={de="Schiftung des Heldentums",en="Spaulders of Heroism"},q=3,sl=3},
   },
 }

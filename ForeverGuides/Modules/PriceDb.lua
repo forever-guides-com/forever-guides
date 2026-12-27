@@ -377,6 +377,13 @@ function P.Count(house)
   return h and PL.Count(h.items) or 0
 end
 
+-- The saved items of a house ({ [itemId] = { mn, tn, md, mx, ts } }, default the house of the player's
+-- faction) for read-only walks; nil when the house has none.
+function P.Items(house)
+  local h = peek(keyOf(house))
+  return h and h.items or nil
+end
+
 -- { at, items, rows, skipped, secs, mode } of the last finished scan of a house (default the house of the
 -- player's faction), nil when there was none. rows = rows with a price, skipped = rows without one.
 function P.LastScan(house)
@@ -1365,7 +1372,7 @@ local function trackSearch(...)
   for i = 1, 12 do
     key[i] = readable(args[i]) and tostring(args[i]) or "?"
   end
-  key = table.concat(key, "")
+  key = table.concat(key, "\001")
   local s = live.search
   if not (s and s.key == key) or page == 0 then
     s = { key = key, pages = {} }

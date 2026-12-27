@@ -10,6 +10,7 @@
 --   level = number|nil,
 -- }
 -- A check returns "yes", "no" or "unknown" (value not readable); a note has no check (nil).
+-- Steps (the quest graph of an instance, field `steps` of its entry) are read by Steps.
 local _, ns = ...
 
 local Logic = {}
@@ -18,12 +19,28 @@ ns.AccessLogic = Logic
 Logic.KINDS = { item = true, quest = true, rep = true, level = true, note = true }
 Logic.MAX_SAVED = 200
 Logic.MAX_COUNT = 99
+Logic.STEP_KINDS = { quest = "quest", item = "item", kill = "npc", level = "level", rep = "faction", interact = "npc" }
+Logic.MAX_STEPS = 400
 
 local function int(v, lo, hi)
   if type(v) ~= "number" or v ~= v or v < lo or v > hi then
     return nil
   end
   return math.floor(v)
+end
+
+-- A text or { en, de } of short strings (a zone or an own name), nil otherwise.
+local function label(v)
+  if type(v) == "string" and v ~= "" and #v <= 80 then
+    return v
+  end
+  if type(v) == "table" then
+    local en, de = type(v.en) == "string" and v.en or nil, type(v.de) == "string" and v.de or nil
+    if (en and en ~= "" and #en <= 80) or (de and de ~= "" and #de <= 80) then
+      return { en = en and #en <= 80 and en or nil, de = de and #de <= 80 and de or nil }
+    end
+  end
+  return nil
 end
 
 -- The function result, nil when it is missing or fails.
@@ -149,6 +166,110 @@ function Logic.Missing(rows)
     end
   end
   return out
+end
+
+-- Steps ---------------------------------------------------------------------------------
+
+local function copyIds(list, known, id, notes)
+  local out = {}
+  for _, ref in ipairs(type(list) == "table" and list or {}) do
+    if ref ~= id and known[ref] then
+      out[#out + 1] = ref
+    else
+      notes[#notes + 1] = string.format("%s: unknown predecessor %s dropped", id, tostring(ref))
+    end
+  end
+  return out
+end
+
+-- Drops the predecessor edges that close a cycle (depth first, in list order).
+local function breakCycles(steps, notes)
+  local byId, state = {}, {}
+  for _, step in ipairs(steps) do
+    byId[step.id] = step
+  end
+  local function visit(step)
+    state[step.id] = 1
+    for _, field in ipairs({ "pre", "preAny" }) do
+      local list = step[field]
+      for i = #(list or {}), 1, -1 do
+        local ref = byId[list[i]]
+        if state[ref.id] == 1 then
+          notes[#notes + 1] = string.format("%s: predecessor %s closes a cycle, dropped", step.id, ref.id)
+          table.remove(list, i)
+          if #list == 0 then
+            step[field] = nil
+          end
+        elseif not state[ref.id] then
+          visit(ref)
+        end
+      end
+    end
+    state[step.id] = 2
+  end
+  for _, step in ipairs(steps) do
+    if not state[step.id] then
+      visit(step)
+    end
+  end
+end
+
+-- The validated steps of an instance entry (key = slug of the instance, or the instance table) as a copy, plus a list of notes for every
+-- dropped item (bad step, unknown predecessor, cycle). Without steps: an empty list.
+function Logic.Steps(key)
+  if type(key) == "table" then
+    key = ns.RefLogic.InstanceSlug(key)
+  end
+  local data = ns.Data and ns.Data.Access
+  local entry = type(data) == "table" and data[key]
+  local raw = type(entry) == "table" and entry.steps
+  local out, notes, known = {}, {}, {}
+  if type(raw) ~= "table" then
+    return out, notes
+  end
+  for i, src in ipairs(raw) do
+    local field = type(src) == "table" and Logic.STEP_KINDS[src.kind]
+    local id = type(src) == "table" and src.id
+    local valid = field
+      and type(id) == "string"
+      and id ~= ""
+      and #id <= 40
+      and not known[id]
+      and #out < Logic.MAX_STEPS
+      and (field == "faction" and int(src.faction, 1, 1e8) and int(src.standing, 1, 8) or int(src[field], 1, 1e8))
+    if valid then
+      known[id] = true
+      out[#out + 1] = {
+        id = id,
+        kind = src.kind,
+        quest = src.kind == "quest" and src.quest or nil,
+        phase = src.kind == "quest" and (src.phase == "accept" or src.phase == "turnin") and src.phase or nil,
+        item = src.kind == "item" and src.item or nil,
+        count = src.kind == "item" and int(src.count, 1, 1e6) or nil,
+        npc = field == "npc" and src.npc or nil,
+        level = field == "level" and src.level or nil,
+        faction = field == "faction" and src.faction or nil,
+        standing = field == "faction" and src.standing or nil,
+        side = (src.side == "A" or src.side == "H") and src.side or nil,
+        inDungeon = src.inDungeon == true or nil,
+        optional = src.optional == true or nil,
+        zone = int(src.zone, 1, 1e8) or label(src.zone),
+        name = label(src.name),
+        pre = src.pre,
+        preAny = src.preAny,
+      }
+    else
+      notes[#notes + 1] = string.format("step #%d (%s) dropped", i, tostring(id))
+    end
+  end
+  for _, step in ipairs(out) do
+    step.pre = copyIds(step.pre, known, step.id, notes)
+    step.preAny = copyIds(step.preAny, known, step.id, notes)
+    step.pre = #step.pre > 0 and step.pre or nil
+    step.preAny = #step.preAny > 0 and step.preAny or nil
+  end
+  breakCycles(out, notes)
+  return out, notes
 end
 
 -- Saved state ---------------------------------------------------------------------------

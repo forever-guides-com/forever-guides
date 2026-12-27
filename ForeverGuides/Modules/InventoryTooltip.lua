@@ -474,6 +474,21 @@ function T.Append(tooltip, itemId, data)
     end
     added = true
   end
+  local disenchant = ns.DisenchantTooltip and ns.DisenchantTooltip.Lines(itemId)
+  if disenchant then
+    header(tooltip, disenchant[1])
+    for i = 2, #disenchant do
+      local line = disenchant[i]
+      if line.kind == "verdict" then
+        tooltip:AddLine(INDENT .. line.text, 0.4, 0.85, 0.4, false)
+      elseif line.kind == "note" then
+        note(tooltip, line.text)
+      else
+        row(tooltip, line, LABEL, LABEL, LABEL)
+      end
+    end
+    added = true
+  end
   local craft = T.CraftInfo(itemId)
   if craft then
     craftBlock(tooltip, craft)

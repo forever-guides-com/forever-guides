@@ -44,6 +44,8 @@ KB.list = {
   { name = "FOREVERGUIDES_SHARE", label = "binding.share", fn = "Share" },
   { name = "FOREVERGUIDES_CHAT", label = "binding.chat", fn = "Chat" },
   { name = "FOREVERGUIDES_CHAT_REPLY", label = "binding.chatReply", fn = "ChatReply" },
+  { name = "FOREVERGUIDES_FARM", label = "binding.farm", fn = "Farm" },
+  { name = "FOREVERGUIDES_FARM_SESSION", label = "binding.farmSession", fn = "FarmSession" },
 }
 
 -- Errors land in the addon's error list instead of the game's error frame.
@@ -66,6 +68,21 @@ pageHandler("Levels", "levels")
 pageHandler("Map", "map")
 pageHandler("Weapons", "weapons")
 pageHandler("Trainers", "trainers")
+pageHandler("Farm", "farm")
+
+-- Start, pause and resume of the farm session; the compact window comes along when a session starts.
+handler("FarmSession", function()
+  local fs = ns.FarmSession
+  local cur = fs.Current()
+  if not cur then
+    fs.Start()
+    ns.Store.set("settings.farmWindow", true)
+  elseif cur.clock.running then
+    fs.Pause()
+  else
+    fs.Resume()
+  end
+end)
 
 handler("NewNote", function()
   ns.NoteWindow.Slash("new")
@@ -159,6 +176,8 @@ ns.AddLocale("enUS", {
   ["binding.route"] = "Route window",
   ["binding.weapons"] = "Weapon masters",
   ["binding.trainers"] = "Class trainers",
+  ["binding.farm"] = "Farm page",
+  ["binding.farmSession"] = "Farm session: start or pause",
   ["binding.share"] = "Share dialog",
   ["binding.chat"] = "Forever Chat: open or close",
   ["binding.chatReply"] = "Forever Chat: reply to last whisper",
@@ -174,6 +193,8 @@ ns.AddLocale("deDE", {
   ["binding.route"] = "Routenfenster",
   ["binding.weapons"] = "Waffenmeister",
   ["binding.trainers"] = "Klassenlehrer",
+  ["binding.farm"] = "Farm-Seite",
+  ["binding.farmSession"] = "Farm-Sitzung: starten oder pausieren",
   ["binding.share"] = "Dialog zum Teilen",
   ["binding.chat"] = "Forever Chat: öffnen oder schließen",
   ["binding.chatReply"] = "Forever Chat: Auf letztes Flüstern antworten",

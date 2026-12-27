@@ -179,7 +179,7 @@ ns.AddLocale("deDE", {
   ["dock.empty"] = "Kompaktmodus: Route und Lehrer-Erinnerung folgen.",
   ["dock.open"] = "Hauptfenster öffnen",
   ["dock.toggle"] = "Kompaktfenster",
-  ["minimap.tooltip"] = "Linksklick: öffnen/schließen\nRechtsklick: Einstellungen\nZiehen: verschieben",
+  ["minimap.tooltip"] = "Linksklick: öffnen/schließen\n{key:minimapFarm}: Farm-Seite\nRechtsklick: Einstellungen\nZiehen: verschieben",
 
   ["binding.toggle"] = "Fenster ein-/ausblenden",
   ["binding.search"] = "Suche",

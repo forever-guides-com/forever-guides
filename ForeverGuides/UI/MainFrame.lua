@@ -1404,8 +1404,12 @@ local function create()
     item.fgFocusLast = node == footer or nil
   end
   ns.Bind(header, applyHeaderMode)
-  ns.On("FG_HELPSTRIP_CHANGED", function(view)
+  ns.On("FG_HELPSTRIP_CHANGED", function(_, view)
     header:SyncHelp(view)
+  end)
+  -- A tab of the page moved the route: the breadcrumb follows.
+  ns.On("FG_ROUTE_RETARGETED", function(_, path)
+    renderCrumbs(path)
   end)
   ns.On("FG_UI_REFRESHED", layoutBar)
   frame:HookScript("OnSizeChanged", layoutBar)

@@ -374,32 +374,6 @@ local function recipeIcon(r)
   return iconPath(r.ico) or (r.i and itemIcon(r.i)) or spellTexture(r.s) or FALLBACK_ICON
 end
 
--- A clickable link for the chat: the client's own link when it has one, else a plain hyperlink.
-local function chatLink(r, name)
-  if r.i then
-    local _, link = call(itemApi("GetItemInfo") or rawget(_G, "GetItemInfo"), r.i)
-    return type(link) == "string" and link ~= "" and link or ("[" .. name .. "]")
-  end
-  local api = rawget(_G, "C_Spell")
-  local link = call(type(api) == "table" and api.GetSpellLink or rawget(_G, "GetSpellLink"), r.s)
-  return type(link) == "string" and link ~= "" and link or ("[" .. name .. "]")
-end
-
--- Into the open chat edit box, else opens the chat with the link in it.
-local function insertChatLink(link)
-  local util = rawget(_G, "ChatFrameUtil")
-  util = type(util) == "table" and util or {}
-  local insert = util.InsertLink or rawget(_G, "ChatEdit_InsertLink")
-  if type(insert) ~= "function" then
-    return
-  end
-  local ok, done = pcall(insert, link)
-  local open = util.OpenChat or rawget(_G, "ChatFrame_OpenChat")
-  if not (ok and done) and type(open) == "function" then
-    pcall(open, link)
-  end
-end
-
 local function shiftDown()
   return type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true
 end
@@ -560,10 +534,9 @@ local function newItemLine(parent, host)
   b:SetScript(
     "OnClick",
     ns.Wrap("recipes-item-line", function(self, button)
-      -- Shift+click links the item (a name known from the data stands in while it is not cached), Ctrl+click
-      -- previews it.
+      -- Shift+click links the item (an uncached one once the client has loaded it), Ctrl+click previews it.
       if shiftDown() and self.id then
-        insertChatLink(self.link or ("[" .. (self.label or tostring(self.id)) .. "]"))
+        ns.ItemActions.Share(self.id, self.label, true)
       elseif ns.ItemActions.Click(self.id, button) then
         return
       elseif self.producers then
@@ -639,7 +612,7 @@ local function newDetail(parent)
     "OnClick",
     ns.Wrap("recipes-name", function(_, button)
       if shiftDown() and d.recipe then
-        insertChatLink(chatLink(d.recipe, R.Name(d.recipe, lang())))
+        ns.ItemActions.ShareRecipe(d.recipe.s, d.recipe.i, R.Name(d.recipe, lang()))
       elseif d.recipe and ns.ItemActions.Click(d.recipe.i, button) then
         return
       elseif d.recipe and d.recipe.i then
@@ -1970,7 +1943,7 @@ local function build(container)
             state.collapsed[item.id] = item.open or nil
             update()
           elseif shiftDown() then
-            insertChatLink(chatLink(item.recipe, R.Name(item.recipe, lang())))
+            ns.ItemActions.ShareRecipe(item.recipe.s, item.recipe.i, R.Name(item.recipe, lang()))
           elseif ns.ItemActions.Click(item.recipe.i, button) then
             return
           else

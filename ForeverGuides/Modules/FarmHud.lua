@@ -76,6 +76,7 @@ local acc, sinceVerify = 0, 0
 local needsRefit = false
 local movableInCombat
 local lettersKey, ringPath
+local overlaySeen = {}
 
 -- Helpers -------------------------------------------------------------------------------------------------
 
@@ -370,6 +371,7 @@ local function leave()
   restoreRotation()
   ns.FarmHudIcons.Restore()
   state.attached, state.shown, state.groundChanged = false, false, nil
+  overlaySeen = {}
   snapshot = nil
   if ns.MinimapButton then
     ns.MinimapButton.Suspend(false)
@@ -407,7 +409,21 @@ local function updateOverlay(s)
   half = half and half / 2
   local getCVar = rawget(_G, "GetCVar")
   local rotate = call(getCVar, "rotateMinimap") == "1"
-  local points = s.compass and half and FH.CompassPoints(half, rotate, ns.Waypoints.Facing()) or nil
+  -- Nothing to lay out again while the inputs stand still (the facing is the only one that moves).
+  local facing = s.compass and rotate and ns.Waypoints.Facing() or nil
+  local radius = Layer.Radius()
+  local seen = overlaySeen
+  if
+    seen.s == s
+    and seen.half == half
+    and seen.rotate == rotate
+    and seen.facing == facing
+    and seen.radius == radius
+  then
+    return
+  end
+  seen.s, seen.half, seen.rotate, seen.facing, seen.radius = s, half, rotate, facing, radius
+  local points = s.compass and half and FH.CompassPoints(half, rotate, facing) or nil
   if points then
     compassStyle(s)
   end
@@ -421,7 +437,6 @@ local function updateOverlay(s)
       fs:Hide()
     end
   end
-  local radius = Layer.Radius()
   local px = s.ring and half and radius and FH.YardsToPx(s.ringYards, radius, half) or nil
   local size = px and px * 2
   local assets = ns.CursorAssets
@@ -596,6 +611,7 @@ local function attach(mm, s)
   Layer.SetScale(FH.PinFactor(s.pinScale, snapshot.effective, effective))
   Layer.Refit()
   lettersKey, ringPath = nil, nil
+  overlaySeen = {}
   labels()
   state.settings = s
   state.shown = true

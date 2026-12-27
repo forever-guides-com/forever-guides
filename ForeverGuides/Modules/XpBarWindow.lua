@@ -1,9 +1,10 @@
 -- The experience bar window (ns.XpBar): one movable window that draws the active canvas layout
--- (Modules/XpBarLayout.lua, CanvasRender) from the values of Modules/XpTracker.lua. A click on the bar
--- opens a menu, the layout editor (ns.CanvasEditor) changes the layout. The window is the canvas alone,
+-- (Modules/XpBarLayout.lua, CanvasRender) from the values of Modules/XpTracker.lua. A left click on the bar
+-- toggles the level statistics (Modules/XpStatsView.lua), a right click opens a menu (a drag moves the bar and
+-- is no click), the layout editor (ns.CanvasEditor) changes the layout. The window is the canvas alone,
 -- pinned or not: unpinned, the bar can be dragged, a grip scales it and a pin and an edit button show on hover.
 -- Settings: ns.db.settings.xpBar = { shown, pinned, layoutId, layouts = { [id] = layout }, alpha,
--- autoPause, sessionResetOnLogin, chatLevelUp, hideInCombat, showAtMax }; position and scale live in
+-- autoPause, idlePause, idleAfter, sessionResetOnLogin, chatLevelUp, hideInCombat, showAtMax }; position and scale live in
 -- ns.db.frames.xpbar. Nothing here touches protected frames, so the bar works in combat.
 local _, ns = ...
 local W, L, U = ns.W, ns.L, ns.U
@@ -17,7 +18,8 @@ local ALPHA_MIN = 0.2
 local GRIP, PIN_SIZE = 16, 18
 local MENU_W, MENU_ROW = 210, 26
 local TICK = 1
-local FLAGS = { "shown", "pinned", "chatLevelUp", "autoPause", "sessionResetOnLogin", "hideInCombat", "showAtMax" }
+local FLAGS =
+  { "shown", "pinned", "chatLevelUp", "autoPause", "idlePause", "sessionResetOnLogin", "hideInCombat", "showAtMax" }
 
 ns.AddLocale("enUS", {
   ["xpbar.win.title"] = "Experience bar",
@@ -185,6 +187,7 @@ function XW.Config()
       cfg[key] = d[key]
     end
   end
+  cfg.idleAfter = ns.XpLogic.IdleAfter(finite(raw.idleAfter) and raw.idleAfter or d.idleAfter)
   cfg.alpha = finite(raw.alpha) and U.clamp(raw.alpha, ALPHA_MIN, 1) or d.alpha
   cfg.layouts, cfg.layoutId = LAYOUTS.State(raw)
   return cfg
@@ -239,8 +242,13 @@ function XW.TooltipText(v)
   return table.concat(lines, "\n")
 end
 
+-- The tooltip of the bar: the values and the hint for the left click.
+local function barTip(v)
+  return XW.TooltipText(v) .. "\n" .. L["xpbar.tip.click"]
+end
+
 local function showTip(owner)
-  ns.ShowTooltip(owner, L["xpbar.win.title"], XW.TooltipText(XT.Snapshot()))
+  ns.ShowTooltip(owner, L["xpbar.win.title"], barTip(XT.Snapshot()))
 end
 
 -- Frame geometry -------------------------------------------------------------------------------------
@@ -330,7 +338,7 @@ function XW.Repaint()
   CR.Draw(frame.canvas, XW.Layout(), XB.Types(), XW.Context(v))
   fit(frame)
   if frame.tip then
-    ns.ShowTooltip(frame.hit, L["xpbar.win.title"], XW.TooltipText(v))
+    ns.ShowTooltip(frame.hit, L["xpbar.win.title"], barTip(v))
   end
 end
 
@@ -485,6 +493,13 @@ local function mainItems()
       icon = "gear",
       run = function()
         ns.Main.Show("xpbar")
+      end,
+    },
+    {
+      key = "xpbar.menu.stats",
+      icon = "info",
+      run = function()
+        ns.XpStats.Toggle()
       end,
     },
     {
@@ -684,7 +699,9 @@ local function create()
     ns.Wrap("xpbar-click", function(_, button)
       if f.dragged then
         f.dragged = false
-      elseif button == "LeftButton" or button == "RightButton" then
+      elseif button == "LeftButton" then
+        ns.XpStats.Toggle()
+      elseif button == "RightButton" then
         XW.OpenMenu()
       end
     end)

@@ -256,12 +256,24 @@ end
 -- Session --------------------------------------------------------------------------------------------------
 -- A session is a plain table: active (seconds up to `since`), since (clock at the last resume, nil
 -- while paused), running, gained (XP), startedAt (wall clock), auto (paused by AFK), and the sums of
--- the sources the events explain (XL.SOURCE_FIELDS).
+-- the sources the events explain (XL.SOURCE_FIELDS). idle and afk are the seconds kept out of `active`
+-- (no input, marked away), pauses how often the session stopped, cause why it is paused automatically
+-- ("idle" or "afk"), pausedAt the clock at which the excluded time of that pause started.
 
 XL.SOURCE_FIELDS = { "kills", "kill_xp", "quest_xp", "explore_xp", "rested_gained", "group_xp" }
 
 function XL.SessionNew(now, wall)
-  local s = { active = 0, since = now, running = true, gained = 0, startedAt = wall, auto = false }
+  local s = {
+    active = 0,
+    since = now,
+    running = true,
+    gained = 0,
+    startedAt = wall,
+    auto = false,
+    idle = 0,
+    afk = 0,
+    pauses = 0,
+  }
   for _, field in ipairs(XL.SOURCE_FIELDS) do
     s[field] = 0
   end
@@ -279,22 +291,100 @@ function XL.ActiveSeconds(s, now)
   return total
 end
 
--- True when the state changed.
-function XL.Pause(s, now, auto)
+-- True when the state changed. `auto` pauses carry a cause ("afk" unless told otherwise).
+function XL.Pause(s, now, auto, cause)
   if not s.running then
     return false
   end
   s.active = XL.ActiveSeconds(s, now)
   s.since, s.running, s.auto = nil, false, auto == true
+  s.cause = s.auto and (cause or "afk") or nil
+  s.pausedAt = s.auto and now or nil
+  s.pauses = nonNegative(s.pauses) + 1
   return true
+end
+
+-- Seconds of an automatic pause so far, not yet in s.idle or s.afk.
+local function ongoing(s, now)
+  if not s.running and s.cause and finite(s.pausedAt) and finite(now) then
+    return math.max(0, now - s.pausedAt)
+  end
+  return 0
+end
+
+-- Seconds kept out of the active time: idle (no input) and afk (marked away), a running pause included.
+function XL.ExcludedSeconds(s, now)
+  if not s then
+    return 0, 0
+  end
+  local extra = ongoing(s, now)
+  return nonNegative(s.idle) + (s.cause == "idle" and extra or 0),
+    nonNegative(s.afk) + (s.cause == "afk" and extra or 0)
+end
+
+local function settle(s, now)
+  local extra = ongoing(s, now)
+  if extra > 0 then
+    s[s.cause] = nonNegative(s[s.cause]) + extra
+  end
 end
 
 function XL.Resume(s, now)
   if s.running then
     return false
   end
-  s.since, s.running, s.auto = now, true, false
+  settle(s, now)
+  s.since, s.running, s.auto, s.cause, s.pausedAt = now, true, false, nil, nil
   return true
+end
+
+-- The automatic pause starts in the past, at `at` (the last activity): the seconds since then leave the
+-- active time and count as excluded. `at` is kept between the resume of the session and `now`.
+function XL.PauseAt(s, now, at, cause)
+  if not s.running or not finite(now) then
+    return false
+  end
+  at = finite(at) and finite(s.since) and math.min(math.max(at, s.since), now) or now
+  s.active = XL.ActiveSeconds(s, at)
+  s.since, s.running, s.auto, s.cause, s.pausedAt = nil, false, true, cause, at
+  s.pauses = nonNegative(s.pauses) + 1
+  return true
+end
+
+-- An idle pause that turns into the away pause: the idle time so far stays idle.
+function XL.ToAfk(s, now)
+  if s.running or s.cause ~= "idle" then
+    return false
+  end
+  settle(s, now)
+  s.cause, s.pausedAt = "afk", now
+  return true
+end
+
+-- Seconds without input before the session counts as idle (setting idleAfter).
+XL.IDLE_MIN, XL.IDLE_MAX, XL.IDLE_DEFAULT = 30, 600, 120
+
+function XL.IdleAfter(v)
+  if not finite(v) then
+    return XL.IDLE_DEFAULT
+  end
+  return math.min(XL.IDLE_MAX, math.max(XL.IDLE_MIN, math.floor(v + 0.5)))
+end
+
+-- True when the session was running and has been idle for `limit` seconds since `lastActive`.
+function XL.IdleCheck(s, now, lastActive, limit)
+  if not s.running or not finite(lastActive) or not finite(now) or now - lastActive < XL.IdleAfter(limit) then
+    return false
+  end
+  return XL.PauseAt(s, now, lastActive, "idle")
+end
+
+-- Input after an idle pause ends it; the away pause ends with the flag, not with input.
+function XL.Activity(s, now)
+  if not s.running and s.cause == "idle" then
+    return XL.Resume(s, now)
+  end
+  return false
 end
 
 -- XP gained between two readings { level, xp, max }, across level-ups: the rest of the old level
@@ -350,23 +440,31 @@ end
 
 -- Counts what an event explains: src = { kind = "kill" | "quest" | "explore", xp, rested, group }.
 -- These sums describe the gain, the readings of XP alone add to `gained`. Returns the XP counted.
-function XL.RecordSource(s, src)
-  if not s.running or type(src) ~= "table" or not finite(src.xp) or src.xp <= 0 then
+-- Adds the amount of one event to the sums of t (a session or a level record). Returns the XP counted.
+local function addSource(t, src)
+  if type(src) ~= "table" or not finite(src.xp) or src.xp <= 0 then
     return 0
   end
   if src.kind == "kill" then
-    s.kills = nonNegative(s.kills) + 1
-    s.kill_xp = nonNegative(s.kill_xp) + src.xp
-    s.rested_gained = nonNegative(s.rested_gained) + nonNegative(src.rested)
-    s.group_xp = nonNegative(s.group_xp) + nonNegative(src.group)
+    t.kills = nonNegative(t.kills) + 1
+    t.kill_xp = nonNegative(t.kill_xp) + src.xp
+    t.rested_gained = nonNegative(t.rested_gained) + nonNegative(src.rested)
+    t.group_xp = nonNegative(t.group_xp) + nonNegative(src.group)
   elseif src.kind == "quest" then
-    s.quest_xp = nonNegative(s.quest_xp) + src.xp
+    t.quest_xp = nonNegative(t.quest_xp) + src.xp
   elseif src.kind == "explore" then
-    s.explore_xp = nonNegative(s.explore_xp) + src.xp
+    t.explore_xp = nonNegative(t.explore_xp) + src.xp
   else
     return 0
   end
   return src.xp
+end
+
+function XL.RecordSource(s, src)
+  if not s.running then
+    return 0
+  end
+  return addSource(s, src)
 end
 
 -- Seconds until `xp` more are earned at `rate`; nil without a rate or an amount.
@@ -384,9 +482,12 @@ function XL.SessionSave(s, now, wall)
     gained = nonNegative(s.gained),
     running = s.running == true,
     auto = s.auto == true,
+    cause = s.auto and (s.cause == "idle" or s.cause == "afk") and s.cause or nil,
+    pauses = nonNegative(s.pauses),
     startedAt = finite(s.startedAt) and s.startedAt or nil,
     savedAt = wall,
   }
+  out.idle, out.afk = XL.ExcludedSeconds(s, now)
   for _, field in ipairs(XL.SOURCE_FIELDS) do
     out[field] = nonNegative(s[field])
   end
@@ -406,11 +507,165 @@ function XL.SessionLoad(raw, now)
     gained = nonNegative(raw.gained),
     startedAt = finite(raw.startedAt) and raw.startedAt or nil,
     auto = raw.auto == true,
+    cause = raw.auto == true and (raw.cause == "idle" or raw.cause == "afk") and raw.cause or nil,
+    idle = nonNegative(raw.idle),
+    afk = nonNegative(raw.afk),
+    pauses = nonNegative(raw.pauses),
   }
   for _, field in ipairs(XL.SOURCE_FIELDS) do
     s[field] = nonNegative(raw[field])
   end
   return s
+end
+
+-- Level history -----------------------------------------------------------------------------------------
+-- One record per level in a map { [level] = record }: level, startedAt and endedAt (wall clock, endedAt nil
+-- while the level is open), active, idle and afk seconds, xp, the source sums, deaths, playedStart and
+-- playedEnd (seconds played at the start and at the end of the level, nil while unknown) and estimated (a
+-- size came from a table or the level was joined half way, so the sums are partial).
+
+XL.LEVEL_FIELDS =
+  { "active", "idle", "afk", "xp", "kills", "kill_xp", "quest_xp", "explore_xp", "group_xp", "rested_gained", "deaths" }
+
+function XL.LevelNew(level, wall, played, estimated)
+  local rec = {
+    level = level,
+    startedAt = finite(wall) and wall or nil,
+    playedStart = finite(played) and played or nil,
+    estimated = estimated == true,
+  }
+  for _, field in ipairs(XL.LEVEL_FIELDS) do
+    rec[field] = 0
+  end
+  return rec
+end
+
+function XL.LevelAdd(rec, field, amount)
+  if rec and finite(amount) then
+    rec[field] = math.max(0, nonNegative(rec[field]) + amount)
+  end
+end
+
+function XL.LevelSource(rec, src)
+  return rec and addSource(rec, src) or 0
+end
+
+-- Moves the time sums of a level by what the session gained since `mark` (a table the caller keeps
+-- between calls). A cut at the past start of a pause shows as a negative delta. A new session starts the
+-- mark again.
+function XL.LevelSync(rec, mark, s, now)
+  if not rec or not s then
+    return
+  end
+  local idle, afk = XL.ExcludedSeconds(s, now)
+  local cur = { active = XL.ActiveSeconds(s, now), idle = idle, afk = afk }
+  if mark.session == s then
+    for _, field in ipairs({ "active", "idle", "afk" }) do
+      XL.LevelAdd(rec, field, cur[field] - mark[field])
+    end
+  end
+  mark.session, mark.active, mark.idle, mark.afk = s, cur.active, cur.idle, cur.afk
+end
+
+-- The map from SavedVariables with every record valid; entries that are not usable are dropped.
+function XL.LevelsLoad(raw)
+  local out = {}
+  if type(raw) ~= "table" then
+    return out
+  end
+  for key, rec in pairs(raw) do
+    if type(rec) == "table" and whole(key) and key >= 1 and key <= MAX_STEPS and rec.level == key then
+      local clean = XL.LevelNew(key, rec.startedAt, rec.playedStart, rec.estimated)
+      clean.endedAt = finite(rec.endedAt) and rec.endedAt or nil
+      clean.playedEnd = finite(rec.playedEnd) and rec.playedEnd or nil
+      for _, field in ipairs(XL.LEVEL_FIELDS) do
+        clean[field] = nonNegative(rec[field])
+      end
+      out[key] = clean
+    end
+  end
+  return out
+end
+
+-- A copy of the records ordered by level.
+function XL.LevelsList(map)
+  local list = {}
+  for _, rec in pairs(map or {}) do
+    local copy = {}
+    for k, v in pairs(rec) do
+      copy[k] = v
+    end
+    list[#list + 1] = copy
+  end
+  table.sort(list, function(a, b)
+    return a.level < b.level
+  end)
+  return list
+end
+
+-- Sums over a list of records: levels (count), the fields of XL.LEVEL_FIELDS, estimated (any record is)
+-- and xph (XP per active hour, nil under XL.MIN_RATE_SECONDS).
+function XL.LevelsTotals(list)
+  local t = { levels = 0, estimated = false }
+  for _, field in ipairs(XL.LEVEL_FIELDS) do
+    t[field] = 0
+  end
+  for _, rec in ipairs(list or {}) do
+    t.levels = t.levels + 1
+    t.estimated = t.estimated or rec.estimated == true
+    for _, field in ipairs(XL.LEVEL_FIELDS) do
+      t[field] = t[field] + nonNegative(rec[field])
+    end
+  end
+  if t.active >= XL.MIN_RATE_SECONDS then
+    t.xph = t.xp / t.active * 3600
+  end
+  return t
+end
+
+-- The level changed from `from` to `to` between the readings `last` and `cur`: the old record closes with
+-- the rest of its level, every level skipped gets a record of its own size (an estimate), the new one opens
+-- with the XP already on it. Returns the new record.
+function XL.LevelsAdvance(map, last, cur, wall, ctx)
+  local from, to = last.level, cur.level
+  if not whole(from) or not whole(to) or to <= from or to - from > MAX_STEPS then
+    return map[to]
+  end
+  local rec = map[from] or XL.LevelNew(from, nil, nil, true)
+  map[from] = rec
+  local size, estimated = last.max, false
+  if not validSize(size) then
+    size, estimated = XL.Need(from, ctx)
+  end
+  if finite(last.xp) then
+    XL.LevelAdd(rec, "xp", (size or 0) - last.xp)
+  end
+  rec.estimated = rec.estimated or estimated
+  rec.endedAt = wall
+  for between = from + 1, to - 1 do
+    local need = XL.Need(between, ctx)
+    local skipped = XL.LevelNew(between, wall, nil, true)
+    skipped.endedAt, skipped.xp = wall, need or 0
+    map[between] = skipped
+  end
+  local fresh = map[to] or XL.LevelNew(to, wall)
+  XL.LevelAdd(fresh, "xp", finite(cur.xp) and cur.xp or 0)
+  map[to] = fresh
+  return fresh
+end
+
+-- The played seconds at the start of `level` (also the end of the one before it).
+function XL.LevelPlayed(map, level, start)
+  if not finite(start) or not whole(level) then
+    return
+  end
+  if map[level] then
+    map[level].playedStart = start
+  end
+  local before = map[level - 1]
+  if before and not finite(before.playedEnd) then
+    before.playedEnd = start
+  end
 end
 
 -- The last reading (level, xp, max) the gain is measured from, saved so that a reload loses nothing.

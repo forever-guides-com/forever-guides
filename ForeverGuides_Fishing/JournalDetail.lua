@@ -91,13 +91,12 @@ function D.ShowItem(owner, id, name, lines, hint)
   FG.ShowTooltip(owner, title, nil, { link = link, lines = lines, hint = hint })
 end
 
--- Shift+click on an item: its link goes into the chat edit box when one is open. Returns true when it did.
+-- Shift+click on an item: its link goes into the chat edit box when one is open. Returns true when it did at once.
 function D.LinkItem(id, name)
   if type(id) ~= "number" then
     return false
   end
-  local link = Game.ChatLink(id, name)
-  return link ~= nil and Game.InsertLink(link) == true
+  return Game.ShareItem(id, name) == true
 end
 
 -- A click on something that stands for an item: with Shift the link, else the given action.

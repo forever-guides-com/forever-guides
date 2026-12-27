@@ -65,7 +65,7 @@ ns.AddLocale("deDE", {
 local HOSTS = { "AuctionHouseFrame", "AuctionFrame" }
 local KEY = "auctionhouse" -- of the side panel
 local TAB_INSET, TAB_DROP = 4, 40 -- as the side tabs of the other windows
-local PANEL_W = 460
+local PANEL_W = 480
 local TABS_TOP, TABS_H = 8, 28
 local PAGE_TOP = TABS_TOP + TABS_H + 6 -- the pages start below the tab row
 local INSET_TOP = 28 -- the overlay inside the window keeps its title bar and close button free
@@ -356,11 +356,19 @@ local lastTab = "list"
 local TAB_IDS = {
   { id = "list", key = "auctionlink.tabShop", tip = "auctionlink.tabShop.tip" },
   { id = "settings", key = "auctionlink.tabSettings", tip = "auctionlink.tabSettings.tip" },
+  { id = "disenchant", key = "descan.tab", tip = "descan.tab.tip" },
 }
+
+-- The disenchant tab can be switched off (setting disenchantScan); the other two are always there.
+local function tabOn(id)
+  return id ~= "disenchant" or ns.DisenchantScan.Enabled()
+end
 
 local function refresh(rec)
   if rec.tabId == "settings" then
     rec.panel.settings.Refresh()
+  elseif rec.tabId == "disenchant" then
+    rec.panel.disenchant.Refresh()
   else
     refreshList(rec)
   end
@@ -376,8 +384,10 @@ end
 -- only the header is visible.
 local function walk(rec)
   local panel = rec.panel
-  local list = { rec.strip, panel.details, panel.tabs.buttons.list, panel.tabs.buttons.settings }
+  local list =
+    { rec.strip, panel.details, panel.tabs.buttons.list, panel.tabs.buttons.settings, panel.tabs.buttons.disenchant }
   local page = rec.tabId == "settings" and panel.settings.controls
+    or rec.tabId == "disenchant" and panel.disenchant.controls
     or {
       panel.open,
       panel.banner.button,
@@ -454,15 +464,21 @@ end
 
 -- Left and right on a tab button select the neighbouring tab, as in a tab list.
 local function arrowTab(rec, step)
+  local ids = {}
+  for _, tab in ipairs(TAB_IDS) do
+    if tabOn(tab.id) then
+      ids[#ids + 1] = tab.id
+    end
+  end
   local index = 1
-  for i, tab in ipairs(TAB_IDS) do
-    if tab.id == rec.tabId then
+  for i, id in ipairs(ids) do
+    if id == rec.tabId then
       index = i
     end
   end
-  local target = TAB_IDS[math.max(1, math.min(#TAB_IDS, index + step))]
-  rec.panel.tabs:Select(target.id)
-  setFocus(rec, rec.panel.tabs.buttons[target.id])
+  local target = ids[math.max(1, math.min(#ids, index + step))]
+  rec.panel.tabs:Select(target)
+  setFocus(rec, rec.panel.tabs.buttons[target])
 end
 
 -- Takes the key only while a control of the panel has the focus (or Tab is pressed over the panel);
@@ -518,6 +534,7 @@ local function applyTab(rec, id)
   rec.tabId, lastTab = id, id
   panel.page:SetShown(id == "list")
   panel.settings:SetShown(id == "settings")
+  panel.disenchant:SetShown(id == "disenchant")
   if panel:IsShown() then
     refresh(rec)
   end
@@ -532,19 +549,17 @@ local function buildPanel(parent, host)
   panel:SetAllPoints()
   -- Hidden while it is built, so no page paints before the side panel says it is expanded.
   panel:Hide()
-  -- "Details" opens (or raises) the shopping list window, at the right end of the tab row.
+  -- "Details" opens (or raises) the shopping list window, an icon at the right end of the tab row.
   panel.details = W.Action(panel, {
-    key = "auctionlink.details",
     icon = "open",
     tooltip = "auctionlink.details",
     tooltipText = "auctionlink.detailsTip",
-    height = TABS_H,
+    size = TABS_H,
     opens = true,
     onClick = function()
       SW.Open()
     end,
   })
-  panel.details:SetWidth(panel.details:FullWidth())
   panel.details:SetPoint("TOPRIGHT", -PAD, -TABS_TOP)
 
   -- The two tabs (a tooltip each) and their pages below: the list and the settings.
@@ -573,6 +588,11 @@ local function buildPanel(parent, host)
   panel.settings:SetPoint("TOPLEFT", 0, -PAGE_TOP)
   panel.settings:SetPoint("BOTTOMRIGHT", 0, 0)
   panel.settings:Hide()
+  panel.disenchant = ns.AuctionDisenchant.Build(panel, PANEL_W)
+  panel.disenchant:SetPoint("TOPLEFT", 0, -PAGE_TOP)
+  panel.disenchant:SetPoint("BOTTOMRIGHT", 0, 0)
+  panel.disenchant:Hide()
+  panel.tabs.buttons.disenchant:SetShown(tabOn("disenchant"))
   local page = panel.page
 
   -- Nothing chosen yet: a hint and the way to the route page.
@@ -691,9 +711,14 @@ local function buildPanel(parent, host)
     panel.total,
     panel.tabs.buttons.list,
     panel.tabs.buttons.settings,
-    unpack(panel.settings.controls),
+    panel.tabs.buttons.disenchant,
   }) do
     ns.BlizzardLinks.LeaveFocusRing(frame)
+  end
+  for _, tabPage in ipairs({ panel.settings, panel.disenchant }) do
+    for _, frame in ipairs(tabPage.controls) do
+      ns.BlizzardLinks.LeaveFocusRing(frame)
+    end
   end
   return panel
 end
@@ -829,9 +854,10 @@ function A.Parts()
   return host and parts[host] or nil
 end
 
--- Switches to a tab ("list" or "settings"); the choice is kept for the session. False for any other id.
+-- Switches to a tab ("list", "settings" or "disenchant" while that is on); the choice is kept for the session.
+-- False for any other id.
 function A.SelectTab(id)
-  if id ~= "list" and id ~= "settings" then
+  if id ~= "list" and id ~= "settings" and not (id == "disenchant" and tabOn(id)) then
     return false
   end
   lastTab = id
@@ -948,6 +974,17 @@ local function refreshOpen()
     refresh(rec)
   end
 end
+
+-- Switching the disenchant tab off hides it and leaves it for the list when it was the open one.
+ns.On("FG_SETTING_CHANGED", function(_, path)
+  local rec = path == "settings.disenchantScan" and A.Parts() or nil
+  if rec then
+    rec.panel.tabs.buttons.disenchant:SetShown(tabOn("disenchant"))
+    if rec.tabId == "disenchant" and not tabOn("disenchant") then
+      rec.panel.tabs:Select("list")
+    end
+  end
+end)
 
 ns.On("FG_PROFROUTE_CHANGED", refreshOpen)
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do

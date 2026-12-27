@@ -420,7 +420,11 @@ local function bindRow(wp)
         tooltip = L["wp.act.share"],
         opens = true,
         onClick = function()
-          ns.Share.Open(wp.title, WL.formatLine(wp))
+          local text = WL.chatText(wp)
+          if text and ns.ItemActions.ShiftInsert(text) then
+            return
+          end
+          ns.Share.Open(wp.title, text or WL.formatLine(wp))
         end,
       },
       {

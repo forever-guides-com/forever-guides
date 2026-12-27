@@ -253,10 +253,14 @@ ns.AddLocale("enUS", {
   ["keys.kind.drag"] = "Drag",
   ["keys.kind.hover"] = "Hover",
   ["keys.area.farmhud"] = "Farm HUD",
+  ["keys.area.minimap"] = "Minimap button",
+  ["keys.area.gearbar"] = "Gear bar",
   ["keys.area.merchant"] = "Vendor",
   ["keys.area.map"] = "Map",
   ["keys.area.windows"] = "Windows",
   ["keys.area.lists"] = "Lists",
+  ["keys.name.minimapFarm"] = "Minimap button: Farm page",
+  ["keys.desc.minimapFarm"] = "Left click on the minimap button with this key opens the Farm page instead of the main window.",
   ["keys.name.sellSwap"] = "Junk button: other mode",
   ["keys.desc.sellSwap"] = "Click with this key does the other of the two modes (sell now or open the selection).",
   ["keys.name.mapMarker"] = "Map: set a marker",
@@ -279,6 +283,12 @@ ns.AddLocale("enUS", {
   ["keys.desc.rosterNote"] = "Click on a to-do cell opens its note (the right click does that as well).",
   ["keys.name.farmHudBlipTips"] = "Farm HUD: game tooltips",
   ["keys.desc.farmHudBlipTips"] = "Hold these keys while the Farm HUD is on and the game shows its own tooltips for the tracked ores and herbs. Without them the mouse reaches the world as usual.",
+  ["keys.name.gearLock"] = "Gear bar: hold the trinket",
+  ["keys.desc.gearLock"] = "Click on a slot of the bar holds the worn item against the rotation until it is used. The next click lifts the hold.",
+  ["keys.name.gearPick"] = "Gear bar: item selection",
+  ["keys.desc.gearPick"] = 'Click on an item in the list of a slot hides it from that list. With the selection mode "only chosen items" the click adds the item to the selection or takes it out. The same choice is made on the page Gear bars.',
+  ["keys.name.gearPriority"] = "Gear bar: rotation list",
+  ["keys.desc.gearPriority"] = "Click on an item in the list of a slot adds it to the rotation of that slot or removes it. The right click with these keys changes how the item is treated: keep while ready, wait after a use.",
   ["keys.name.farmHudRareClick"] = "Farm HUD: rare markers",
   ["keys.desc.farmHudRareClick"] = "Hold these keys while the Farm HUD is on and a click on a rare marker opens its card with the other spawn points. Without them the HUD stays click-through.",
   ["keys.name.rareFoundMove"] = "Rare find window: move",
@@ -298,10 +308,14 @@ ns.AddLocale("deDE", {
   ["keys.kind.drag"] = "Ziehen",
   ["keys.kind.hover"] = "Darüberfahren",
   ["keys.area.farmhud"] = "Farm-HUD",
+  ["keys.area.minimap"] = "Minimap-Knopf",
+  ["keys.area.gearbar"] = "Ausrüstungsleiste",
   ["keys.area.merchant"] = "Händler",
   ["keys.area.map"] = "Karte",
   ["keys.area.windows"] = "Fenster",
   ["keys.area.lists"] = "Listen",
+  ["keys.name.minimapFarm"] = "Minimap-Knopf: Farm-Seite",
+  ["keys.desc.minimapFarm"] = "Linksklick auf den Minimap-Knopf mit dieser Taste öffnet die Farm-Seite statt des Hauptfensters.",
   ["keys.name.sellSwap"] = "Plunder-Knopf: anderer Modus",
   ["keys.desc.sellSwap"] = "Klick mit dieser Taste löst den jeweils anderen der beiden Modi aus (schnell verkaufen oder Auswahl öffnen).",
   ["keys.name.mapMarker"] = "Karte: Marker setzen",
@@ -324,6 +338,12 @@ ns.AddLocale("deDE", {
   ["keys.desc.rosterNote"] = "Klick auf eine Aufgabenzelle öffnet ihre Notiz (der Rechtsklick tut das ebenfalls).",
   ["keys.name.farmHudBlipTips"] = "Farm-HUD: Spiel-Tooltips",
   ["keys.desc.farmHudBlipTips"] = "Halte diese Tasten, solange das Farm-HUD an ist, dann zeigt das Spiel seine eigenen Tooltips für die verfolgten Erze und Kräuter. Ohne sie erreicht die Maus die Welt wie gewohnt.",
+  ["keys.name.gearLock"] = "Ausrüstungsleiste: Item halten",
+  ["keys.desc.gearLock"] = "Klick auf einen Platz der Leiste hält das getragene Item gegen die Rotation, bis es benutzt wurde. Der nächste Klick hebt das Halten auf.",
+  ["keys.name.gearPick"] = "Ausrüstungsleiste: Itemauswahl",
+  ["keys.desc.gearPick"] = 'Klick auf ein Item in der Liste eines Platzes blendet es in dieser Liste aus. Im Modus "Nur ausgewählte Items" nimmt der Klick das Item in die Auswahl auf oder wieder heraus. Dieselbe Wahl triffst du auf der Seite Ausrüstungsleisten.',
+  ["keys.name.gearPriority"] = "Ausrüstungsleiste: Rotationsliste",
+  ["keys.desc.gearPriority"] = "Klick auf ein Item in der Liste eines Platzes nimmt es in die Rotation dieses Platzes auf oder wieder heraus. Der Rechtsklick mit diesen Tasten ändert den Umgang mit dem Item: behalten, solange es bereit ist, oder nach einer Benutzung warten.",
   ["keys.name.farmHudRareClick"] = "Farm-HUD: Rar-Marker",
   ["keys.desc.farmHudRareClick"] = "Halte diese Tasten, solange das Farm-HUD an ist, dann öffnet ein Klick auf einen Rar-Marker seine Karte mit den weiteren Spawnpunkten. Ohne sie bleibt das HUD durchklickbar.",
   ["keys.name.rareFoundMove"] = "Fundfenster Seltene: verschieben",
@@ -340,6 +360,10 @@ K.Register({ id = "listToEdge", area = "lists", kind = "click", default = "shift
 K.Register({ id = "rosterNote", area = "lists", kind = "click", default = "shift" })
 K.Register({ id = "rareFoundMove", area = "windows", kind = "drag", default = "shift" })
 K.Register({ id = "farmHudBlipTips", area = "farmhud", kind = "hover", default = "alt" })
+K.Register({ id = "gearLock", area = "gearbar", kind = "click", default = "alt", scope = "gearbarSlot" })
+K.Register({ id = "gearPriority", area = "gearbar", kind = "click", default = "shift", scope = "gearbarFlyout" })
+K.Register({ id = "gearPick", area = "gearbar", kind = "click", default = "ctrl", scope = "gearbarFlyout" })
 K.Register({ id = "farmHudRareClick", area = "farmhud", kind = "click", default = "alt" })
 K.Register({ id = "mapRoutePoint", area = "map", kind = "leftclick", default = "shift" })
 K.Register({ id = "mapMenu", area = "map", kind = "click", default = "alt" })
+K.Register({ id = "minimapFarm", area = "minimap", kind = "leftclick", default = "shift" })

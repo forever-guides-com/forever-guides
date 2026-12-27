@@ -9,7 +9,7 @@ für alle mitgelieferten Ordner (ForeverGuides, ForeverGuides_Gathering,
 ForeverGuides_GildenManager, ForeverGuides_InstanceData, ForeverGuides_MapData,
 ForeverGuides_Professions, ForeverGuides_Recipes, ForeverGuides_Chat,
 ForeverGuides_Fishing, ForeverGuides_Lockpicking,
-ForeverGuides_Comprehension, ForeverGuides_Reputation, ForeverGuides_Itemsets,
+ForeverGuides_Comprehension, ForeverGuides_Reputation, ForeverGuides_Itemsets, ForeverGuides_Sources,
 ForeverGuides_Nav_EK,
 ForeverGuides_Nav_Kalimdor, ForeverGuides_Nav_Zephras) und
 alle darin enthaltenen eigenen Dateien, Daten und Texte. Komponenten Dritter
@@ -80,7 +80,7 @@ all bundled folders (ForeverGuides, ForeverGuides_Gathering,
 ForeverGuides_GildenManager, ForeverGuides_InstanceData, ForeverGuides_MapData,
 ForeverGuides_Professions, ForeverGuides_Recipes, ForeverGuides_Chat,
 ForeverGuides_Fishing, ForeverGuides_Lockpicking,
-ForeverGuides_Comprehension, ForeverGuides_Reputation, ForeverGuides_Itemsets,
+ForeverGuides_Comprehension, ForeverGuides_Reputation, ForeverGuides_Itemsets, ForeverGuides_Sources,
 ForeverGuides_Nav_EK,
 ForeverGuides_Nav_Kalimdor, ForeverGuides_Nav_Zephras) and to
 all original files, data and texts in them. For third-party components see

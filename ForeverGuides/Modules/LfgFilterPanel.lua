@@ -213,6 +213,8 @@ local PAD, COL_GAP = 10, 10
 local HEAD, TAB_ROW = 8, 30
 local GAP = 4 -- between the side tab column and the panel (not docked)
 local FALLBACK = 56 -- width of the tab column when it cannot be measured (tab inset 4 plus tab 52)
+local MAX_COLUMN = 2 * FALLBACK -- a wider measurement is a wrong one: at most two columns of tabs
+local REACH = FALLBACK -- a tab farther than this past the window edge is not part of the column
 local APPLY_DELAY = 0.3 -- typing: the list changes after a pause
 local CLICK_DELAY = 0.12 -- clicks: the work after them runs once per burst of clicks
 local ATTACH_DELAY = 0.5
@@ -221,7 +223,7 @@ local GRIP_WIDTH, KEY_STEP = 8, 20
 local DROPDOWN_WIDTH = 170
 local RESULTS_DELAY = 0.1 -- the list of results follows the events after a short pause
 
-local built, attached, attachPending
+local built, attached, attachPending, resizeQueued
 local buildFailed -- building the frame raised once; only a click on the tab tries again
 local refreshStatus, refreshSearchButton, refreshResultsTab, resetFilters, syncViewing
 
@@ -1999,12 +2001,13 @@ local function columnWidth(win, docked)
   end
   for _, tab in ipairs(tabs) do
     local r, l = tab:IsVisible() and right(tab), tab:IsVisible() and rectEdge(tab, "GetLeft")
-    if r and l then
+    -- Undocked, only what sits at the window edge counts (a button parked elsewhere says nothing about the column).
+    if r and l and (docked or (l >= from - REACH and l <= from + REACH)) then
       far, near = math.max(far or r, r), math.min(near or l, l)
     end
   end
   local width = far and far - (docked and near or from) or 0
-  return width >= 8 and width or FALLBACK
+  return width >= 8 and math.min(width, MAX_COLUMN) or FALLBACK
 end
 
 local function scaleOf(frame)
@@ -2078,6 +2081,7 @@ local function refreshSide()
   built.room = measureRoom(win)
   local docked = ns.LfgPanelDock.Docked()
   side.opts.room = docked and columnWidth(win, true) or columnWidth(win) + GAP
+  built.diag = { room = built.room, reserve = side.opts.room, column = columnWidth(win, docked) }
   if side:IsOpen() then
     side.opts.width = panelWidth()
   end
@@ -2125,6 +2129,20 @@ local function build(host)
     buildContent(side.body)
   end
   built.side = side
+end
+
+-- Diagnostics: what the last placing saw and why the tabs hang where they do.
+function P.DiagText()
+  local side, diag = built and built.side, built and built.diag or {}
+  return string.format(
+    "dock=%s mode=%s width=%s room=%s reserve=%s column=%s",
+    ns.LfgPanelDock.Reason(),
+    side and side.mode or "-",
+    side and side.opts.width or "-",
+    diag.room and string.format("%g", diag.room) or "-",
+    diag.reserve and string.format("%g", diag.reserve) or "-",
+    diag.column and string.format("%g", diag.column) or "-"
+  )
 end
 
 function P.Update()
@@ -2279,6 +2297,20 @@ function P.Attach()
   end
   attached = true
   hook(win, true)
+  -- Another add-on may resize the window: placed again once per frame, only reading the window's size.
+  if type(win.HookScript) == "function" then
+    pcall(win.HookScript, win, "OnSizeChanged", function()
+      local timer = rawget(_G, "C_Timer")
+      if resizeQueued or not (built and built.side and built.side:IsShown()) or type(timer) ~= "table" then
+        return
+      end
+      resizeQueued = true
+      pcall(timer.After, 0, function()
+        resizeQueued = false
+        ns.Safe("lfg-panel", P.Update)
+      end)
+    end)
+  end
   -- Showing or hiding the list is the tab switch of the window: the panel stays, its note changes.
   hook(list)
   P.Update()

@@ -544,6 +544,36 @@ add({
   exec = "inventory",
 })
 add({
+  id = "gearset",
+  area = "character",
+  example = { en = "/fg gearset Fishing", de = "/fg ausruestungsset Angeln" },
+  public = true,
+  names = { "gearset", "ausruestungsset" },
+  usage = "/fg gearset [<name> | save <name> | saveall <name> | delete <name> | list | check | items | spec]",
+  page = "settings",
+  control = "gearbar.set.enabled",
+})
+add({
+  id = "gearbar",
+  area = "character",
+  example = { en = "/fg gearbar edit", de = "/fg ausruestungsleiste bearbeiten" },
+  public = true,
+  names = { "gearbar", "ausruestungsleiste" },
+  usage = "/fg gearbar [edit | check]",
+  page = "gearbars",
+  control = "gearbars.enabled",
+})
+add({
+  id = "instrun",
+  area = "instances",
+  example = { en = "/fg instrun check", de = "/fg instanzfenster pruefen" },
+  public = true,
+  names = { "instrun", "instanzfenster" },
+  usage = "/fg instrun [check | wing <name | number | auto>]",
+  page = "instances",
+  control = "page.instances",
+})
+add({
   id = "inspect",
   area = "character",
   example = { en = "/fg inspect", de = "/fg betrachten" },
@@ -658,11 +688,22 @@ add({
   area = "professions",
   example = { en = "/fg ore copper", de = "/fg erze kupfer" },
   public = true,
-  names = { "erze", "kraeuter", "kräuter", "sammelpunkte", "gathering", "nodes", "farmen", "farm", "ore", "herbs" },
+  names = { "erze", "kraeuter", "kräuter", "sammelpunkte", "gathering", "nodes", "ore", "herbs" },
   usage = "/fg ore [item]",
   page = "gathering",
   control = "page.gathering",
   exec = "gathering",
+})
+add({
+  id = "farm",
+  area = "professions",
+  example = { en = "/fg farm start", de = "/fg farmen start" },
+  public = true,
+  names = { "farmen", "farm", "session", "sitzung" },
+  usage = "/fg farm | /fg farm hunt <name, link or id> | /fg farm hunt stop | /fg farm goal <number> | /fg farm search [text] | /fg farm start | pause | resume | stop | reset | show | overview | target [item] | probe",
+  page = "farm",
+  control = "page.farm",
+  exec = "farm overview",
 })
 add({
   id = "guild",
@@ -785,6 +826,7 @@ C.PAGE_AREA = {
   professionroute = "professions",
   proftrainers = "professions",
   gathering = "professions",
+  farm = "professions",
   vendors = "professions",
   lockpicking = "professions",
   comprehension = "professions",
@@ -793,6 +835,7 @@ C.PAGE_AREA = {
   mounts = "character",
   wishlist = "character",
   gearplan = "character",
+  gearbars = "character",
   reputation = "character",
   chars = "character",
   character = "character",
@@ -867,6 +910,11 @@ C.bindings.FOREVERGUIDES_CALC = { page = "calc", control = "page.calc" }
 C.bindings.FOREVERGUIDES_DURABILITY = { page = "durability", control = "page.durability" }
 C.bindings.FOREVERGUIDES_XPBAR = { page = "xpbar", control = "xpbar.set.show" }
 C.bindings.FOREVERGUIDES_CURSORRING = { page = "cursor", control = "cursor.set.enabled" }
+for _, slot in ipairs({ 1, 6, 8, 10, 13, 14, 15, 16, 17 }) do
+  C.bindings["CLICK ForeverGuidesUse" .. slot .. ":LeftButton"] = { page = "settings", control = "gearbar.set.enabled" }
+end
+C.bindings.FOREVERGUIDES_FARM = { page = "farm", control = "page.farm" }
+C.bindings.FOREVERGUIDES_FARM_SESSION = { page = "farm", control = "page.farm" }
 C.bindings.FOREVERGUIDES_FARMHUD = { page = "settings", control = "farmhud.set.enabled" }
 C.bindings.FOREVERGUIDES_FARMHUD_ZOOM_IN = { page = "settings", control = "farmhud.set.zoom" }
 C.bindings.FOREVERGUIDES_FARMHUD_ZOOM_OUT = { page = "settings", control = "farmhud.set.zoom" }
@@ -1078,6 +1126,21 @@ desc(
   "Checks the stock of all characters in the item tooltip, optional item link or ID.",
   "Prüft den Bestand aller Charaktere im Item-Tooltip, optional Item-Link oder ID."
 )
+desc(
+  "gearset",
+  "Gear profiles of the gear bar: puts a profile on, or save, saveall, delete, list.",
+  "Ausrüstungsprofile der Leiste: legt ein Profil an, auch speichern, alles, loeschen, liste."
+)
+desc(
+  "gearbar",
+  "Gear bars: edit mode shows every bar with its name (drag moves it, right click pins it), check lists per slot why the swap list is empty.",
+  "Ausrüstungsleisten: Der Bearbeitungsmodus zeigt jede Leiste mit Namen (Ziehen verschiebt, Rechtsklick sperrt), pruefen listet je Platz, warum die Tauschliste leer ist."
+)
+desc(
+  "instrun",
+  "Instance progress window: check prints the instance, the zone texts and the detected wing, wing picks a wing by hand (auto returns to detection).",
+  "Instanzfortschritt-Fenster: pruefen zeigt Instanz, Zonentexte und erkannten Flügel, wing wählt einen Flügel von Hand (auto kehrt zur Erkennung zurück)."
+)
 desc("inspect", "Opens the inspect page.", "Öffnet die Seite Betrachten.")
 desc("talents", "Opens the talent editor.", "Öffnet den Talent-Editor.")
 desc("legacy", "Opens the Legacy planner.", "Öffnet den Vermächtnis-Planer.")
@@ -1104,6 +1167,11 @@ desc(
   "gathering",
   "Opens the ores and herbs page with zones for the map, optional item.",
   "Öffnet Erze und Kräuter mit Gebieten für die Karte, optional ein Item."
+)
+desc(
+  "farm",
+  "Opens the farm page with the tabs Session and Hunt: the running session and its history, and the search for items and their sources. /fg farm hunt <name, link or id> hunts the best matching item. /fg farm start, pause, resume, stop, reset, show, overview, target and probe run the session, any other text is an item of the ores and herbs page.",
+  "Öffnet die Farm-Seite mit den Reitern Sitzung und Jagd: laufende Sitzung samt Verlauf und die Suche nach Gegenständen und ihren Quellen. /fg farm hunt <Name, Link oder ID> jagt den am besten passenden Gegenstand. /fg farm start, pause, resume, stop, reset, show, overview, target und probe steuern die Sitzung, anderer Text ist ein Item der Seite Erze und Kräuter."
 )
 desc(
   "sparkleeffects",
@@ -1161,8 +1229,8 @@ DE["help.commandRun"] = "Ausführen"
 EN["help.commandRunTip"] = "Runs this command as if typed in chat."
 DE["help.commandRunTip"] = "Führt den Befehl aus, als hättest du ihn im Chat getippt."
 EN["help.bindings"] =
-  "Key bindings: Esc > Options > Key Bindings > AddOns > Forever Guides, none set by default.\nBindable: window, search, compact window, location screenshot, notes, drawings, talent editor, learn list, map, route window, weapon masters, class trainers, share, waypoints, calculator, durability window, experience bar, mouse cursor ring, farm HUD.\nEvery action also has a button in the window."
+  "Key bindings: Esc > Options > Key Bindings > AddOns > Forever Guides, none set by default.\nBindable: window, search, compact window, location screenshot, notes, drawings, talent editor, learn list, map, route window, weapon masters, class trainers, share, farm page, farm session, waypoints, calculator, durability window, experience bar, mouse cursor ring, farm HUD.\nEvery action also has a button in the window."
 DE["help.bindings"] =
-  "Tastenbelegung: Esc > Optionen > Tastaturbelegung > AddOns > Forever Guides, standardmäßig leer.\nBelegbar: Fenster, Suche, Kompaktfenster, Orts-Screenshot, Notizen, Zeichnungen, Talent-Editor, Lernliste, Karte, Routenfenster, Waffenmeister, Klassenlehrer, Teilen, Wegpunkte, Rechner, Haltbarkeitsfenster, Erfahrungsleiste, Mauszeiger-Ring, Farm-HUD.\nJede Aktion gibt es auch als Knopf im Fenster."
+  "Tastenbelegung: Esc > Optionen > Tastaturbelegung > AddOns > Forever Guides, standardmäßig leer.\nBelegbar: Fenster, Suche, Kompaktfenster, Orts-Screenshot, Notizen, Zeichnungen, Talent-Editor, Lernliste, Karte, Routenfenster, Waffenmeister, Klassenlehrer, Teilen, Farm-Seite, Farm-Sitzung, Wegpunkte, Rechner, Haltbarkeitsfenster, Erfahrungsleiste, Mauszeiger-Ring, Farm-HUD.\nJede Aktion gibt es auch als Knopf im Fenster."
 ns.AddLocale("enUS", EN)
 ns.AddLocale("deDE", DE)

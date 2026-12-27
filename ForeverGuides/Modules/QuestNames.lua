@@ -34,6 +34,25 @@ local function clientTitle(id)
   return nil
 end
 
+-- Title of a quest that is only known by its id (no row in the data): what the client has, asked for once.
+function Q.NameById(id)
+  if type(id) ~= "number" then
+    return nil
+  end
+  local title = titles[id] or clientTitle(id)
+  if title then
+    titles[id] = title
+  elseif not requested[id] then
+    requested[id] = true
+    pending[id] = true
+    local request = api("RequestLoadQuestByID")
+    if request then
+      pcall(request, id)
+    end
+  end
+  return title
+end
+
 -- Name of the quest row { id, n = { en, de } } in the language of the client.
 function Q.Name(quest)
   if type(quest) ~= "table" then

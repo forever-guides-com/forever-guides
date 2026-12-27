@@ -34,7 +34,8 @@ ns.AddLocale("enUS", {
   ["questchain.where.inside"] = "Inside",
   ["questchain.where.outside"] = "Outside",
   ["questchain.tag.from"] = "From %s",
-  ["questchain.missing"] = "Quest %d is not in the data",
+  ["questchain.unknown"] = "Quest #%d",
+  ["questchain.unknownNamed"] = "%s (#%d)",
   ["questchain.pair"] = "Counterpart of the other faction: %s",
   ["questchain.marker"] = "Set waypoint",
   ["questchain.markerTip"] = "Sets a waypoint at the giver of this step.",
@@ -80,7 +81,8 @@ ns.AddLocale("deDE", {
   ["questchain.where.inside"] = "In der Instanz",
   ["questchain.where.outside"] = "Draußen",
   ["questchain.tag.from"] = "Aus %s",
-  ["questchain.missing"] = "Quest %d ist nicht in den Daten",
+  ["questchain.unknown"] = "Quest #%d",
+  ["questchain.unknownNamed"] = "%s (#%d)",
   ["questchain.pair"] = "Gegenstück der anderen Fraktion: %s",
   ["questchain.marker"] = "Wegpunkt setzen",
   ["questchain.markerTip"] = "Setzt einen Wegpunkt beim Geber dieses Schritts.",
@@ -106,6 +108,7 @@ ns.QuestChainWindow = QW
 local WIDTH, HEIGHT, TITLE_H, PAD = 540, 480, 24, 12
 local NUMBER_W, BUTTON_W, BUTTON_H, GAP = 34, 112, 24, 6
 local FOOT_H = 34
+local TREE_W = 130
 local CONTENT_W = WIDTH - 2 * PAD - 12
 
 local frame
@@ -212,6 +215,38 @@ function QW.FromText(avail)
   return string.format(L[key], avail.level)
 end
 
+-- The slug of the instance whose access graph holds this quest (the instance of the window first, then any other), nil
+-- when no graph does.
+function QW.TreeSlug(inst, quest)
+  local id = quest and quest.id
+  if type(id) ~= "number" or not ns.AccessLogic then
+    return nil
+  end
+  local function holds(slug)
+    for _, step in ipairs(ns.AccessLogic.Steps(slug)) do
+      if step.quest == id then
+        return true
+      end
+    end
+    return false
+  end
+  local own = inst and ns.RefLogic.InstanceSlug(inst)
+  if own and holds(own) then
+    return own
+  end
+  local slugs = {}
+  for slug in pairs(type(ns.Data) == "table" and ns.Data.Access or {}) do
+    slugs[#slugs + 1] = slug
+  end
+  table.sort(slugs)
+  for _, slug in ipairs(slugs) do
+    if holds(slug) then
+      return slug
+    end
+  end
+  return nil
+end
+
 -- The place of a step for the marker and the map: { map, x, y, label, zone } or nil.
 function QW.Place(step)
   if step.missing or not step.place then
@@ -221,11 +256,17 @@ function QW.Place(step)
   return { map = q.m, x = q.x, y = q.y, label = step.giver or name(q), zone = step.zone and ns.T(step.zone) or nil }
 end
 
+-- Title of a quest the data has no row for: the name the client knows, else "Quest #id". Never an error sentence.
+function QW.MissingTitle(id)
+  local known = ns.QuestNames and ns.QuestNames.NameById(id)
+  return known and string.format(L["questchain.unknownNamed"], known, id) or string.format(L["questchain.unknown"], id)
+end
+
 -- Title, numbers line and giver line of a step, as plain texts: { title, meta, giver }.
 -- opts.listRow: the row of the quest list, where the group header already names the faction.
 function QW.Describe(step, inst, opts)
   if step.missing then
-    return { title = string.format(L["questchain.missing"], step.id), meta = "", giver = "" }
+    return { title = QW.MissingTitle(step.id), meta = "", giver = "" }
   end
   local tags = {}
   if not (opts and opts.listRow) then
@@ -518,8 +559,10 @@ local function layout(f)
   y = y + ceil(f.sub) + 2
   f.where:ClearAllPoints()
   f.where:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
-  f.where:SetWidth(WIDTH - 2 * PAD)
-  y = y + ceil(f.where) + 8
+  f.where:SetWidth(WIDTH - 2 * PAD - TREE_W - 8)
+  f.tree:ClearAllPoints()
+  f.tree:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -(y - 3))
+  y = y + math.max(ceil(f.where), f.tree:IsShown() and 16 or 0) + 8
   f.scroll:ClearAllPoints()
   f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -y)
   f.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -PAD, PAD + FOOT_H)
@@ -570,6 +613,21 @@ local function create()
   f.head = W.Text(f, { role = "h3", color = "text", wrap = true })
   f.sub = W.Text(f, { role = "ui", color = "textSecondary", wrap = true })
   f.where = W.Text(f, { role = "micro", color = "textMuted", wrap = true })
+  f.tree = W.Action(f, {
+    key = "qgraph.tree",
+    tooltip = "qgraph.tree",
+    tooltipText = "qgraph.treeTip",
+    height = 22,
+    width = TREE_W,
+    opens = true,
+    onClick = function()
+      if f.treeSlug and f.quest then
+        local slug, id = f.treeSlug, f.quest.id
+        QW.Close()
+        ns.Router:navigate("instances/" .. slug .. "/access/" .. id)
+      end
+    end,
+  })
   f.scroll = W.ScrollArea(f)
   f.foot = W.Text(f.scroll.content, { role = "ui", color = "textSecondary", wrap = true })
   f.keys = W.Text(f, { key = "questchain.keys", role = "micro", color = "textMuted", wrap = true })
@@ -620,6 +678,8 @@ function QW.Open(inst, quest, opts)
   f.head:SetText(head)
   f.sub:SetText(sub)
   f.where:SetText(name(inst) or "")
+  f.treeSlug = QW.TreeSlug(inst, quest)
+  f.tree:SetShown(f.treeSlug ~= nil)
   for i, step in ipairs(chain.steps) do
     local row = f.rows[i]
     if not row then

@@ -32,7 +32,18 @@ ns.RegisterPage({
   group = "tools",
   title = "page.xpbar",
   icon = ns.ICONS.xpbar,
-  aliases = { "erfahrung", "erfahrungsleiste", "experience", "xp", "xpbar", "ep" },
+  aliases = {
+    "erfahrung",
+    "erfahrungsleiste",
+    "experience",
+    "xp",
+    "xpbar",
+    "ep",
+    "level-statistik",
+    "levelstatistik",
+    "statistik",
+    "level statistics",
+  },
   build = function(container)
     local view = ns.NewPageView(container)
     ns.AddParagraph(view, "xpbar.set.hint")
@@ -59,6 +70,10 @@ ns.RegisterPage({
     end
     paint()
     ns.XpBarSettings.Add(view, { page = true })
+    -- The level statistics: the table of the window that a left click on the bar opens.
+    local heading = W.Text(view.content, { key = "xpstats.section", role = "h3", color = "text" })
+    view.stack:Add(heading, { gap = 4 })
+    view.stats = ns.XpStats.Build(view)
     return view
   end,
 })

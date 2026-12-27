@@ -1,11 +1,11 @@
--- Generated data, do not edit. Data as of 2026-11-25.
+-- Generated data, do not edit. Data as of 2026-12-22.
 local _, fish = ...
 if not fish.FG then
   return
 end
 fish.FishNames = {
   v = 1,
-  build = "1.60.1.71139",
+  build = "1.60.1.71619",
   -- [item id] = English name, the stand-in until the client has loaded the item
   names = {
     [2674] = "Crawler Meat",

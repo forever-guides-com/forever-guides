@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Forever Guides: Item sources
+## Title-deDE: Forever Guides: Item-Quellen
+## Notes: Where items drop, grow, are sold or rewarded, with spawn areas. Loads by itself when the farm tools need it.
+## Notes-deDE: Wo Items droppen, wachsen, verkauft oder belohnt werden, mit Spawngebieten. Wird von selbst geladen, sobald die Farm-Werkzeuge es brauchen.
+## Author: Wosande
+## IconTexture: Interface\AddOns\ForeverGuides\Media\Logo.png
+## Version: 1.3.0
+## Dependencies: ForeverGuides
+## LoadOnDemand: 1
+## X-Website: https://forever-guides.com
+## X-Curse-Project-ID: 1734295
+## X-Wago-ID: qGZAwdKd
+## X-License: All Rights Reserved (see LICENSE)
+## X-Category: Guide
+
+Meta.lua
+Mobs_1.lua
+Other_1.lua
+Items_1.lua
+Items_2.lua

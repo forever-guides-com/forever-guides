@@ -2322,6 +2322,7 @@ function W.Toggle(parent, opts)
     return h
   end
   f.state = state
+  f.label = label
   if opts.quality then
     -- A quality name in its item color; the name stays in the text.
     ns.Bind(label, function(fs)

@@ -1,9 +1,9 @@
--- Generated data, do not edit. Data as of 2026-11-25.
+-- Generated data, do not edit. Data as of 2026-12-22.
 local _, ns = ...
 ns.Data = ns.Data or {}
 ns.Data.WeaponEnchants = {
   v = 1,
-  build = "1.60.1.71139",
+  build = "1.60.1.71619",
   e = {
     [1] = { de = "Waffe des Felsbeißers", en = "Rockbiter Weapon", s = 8019, d = 3600, i = 136086 },
     [2] = { de = "Waffe des Frostbrands", en = "Frostbrand Weapon", s = 8033, d = 3600, i = 135847 },
@@ -79,8 +79,6 @@ ns.Data.WeaponEnchants = {
     [2630] = { de = "Tödliches Gift V", en = "Deadly Poison V", s = 25351, d = 1800, i = 132290 },
     [2684] = { de = "Geweihter Wetzstein", en = "Consecrated Sharpening Stone", s = 28891, d = 3600, i = 135249 },
     [2685] = { de = "Gesegnetes Zauberöl", en = "Blessed Wizard Oil", s = 28898, d = 3600, i = 134806 },
-    [7098] = { de = "Blackfathom-Wetzstein", en = "Blackfathom Sharpening Stone", s = 430392, d = 1800, i = 134417 },
-    [7099] = { de = "Erhöhte Manaregeneration und Zaubertrefferwert", en = "Increased Mana Regen and Spell Hit", s = 430585, d = 1800, i = 136235 },
     [7254] = { de = "Zähes Gift", en = "Sebacious Poison", s = 439462, d = 1800, i = 132108 },
     [7255] = { de = "Betäubendes Gift", en = "Numbing Poison", s = 439464, d = 1800, i = 132098 },
     [7256] = { de = "Atrophisches Gift", en = "Atrophic Poison", s = 439465, d = 1800, i = 132100 },
@@ -89,9 +87,6 @@ ns.Data.WeaponEnchants = {
     [7567] = { de = "Waffe der Flammenzunge", en = "Flametongue Weapon", s = 461634, d = 3600, i = 135814 },
     [7568] = { de = "Waffe des Felsbeißers", en = "Rockbiter Weapon", s = 461635, d = 3600, i = 136086 },
     [7569] = { de = "Waffe des Windzorns", en = "Windfury Weapon", s = 461636, d = 3600, i = 136018 },
-    [7602] = { de = "Leitende Schildbeschichtung", en = "Conductive Shield Coating", s = 463868, d = 1800, i = 134722 },
-    [7644] = { de = "Prächtiger Trollschein", en = "Magnificent Trollshine", s = 471401, d = 1800, i = 134876 },
-    [7650] = { de = "Verzaubertes Abwehrmittel", en = "Enchanted Repellent", s = 1214004, d = 1800, i = 136235 },
     [7651] = { de = "Okkultes Gift II", en = "Occult Poison II", s = 1214171, d = 1800, i = 135935 },
     [7896] = { de = "Geweihte Zweihandwaffe", en = "Consecrated Two-Handed Weapon", s = 1223689, d = 3600, i = 136235 },
     [8059] = { de = "Zauberstein", en = "Spellstone", s = 1237152, d = 7200, i = 134131 },

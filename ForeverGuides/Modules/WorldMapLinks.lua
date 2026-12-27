@@ -1200,6 +1200,12 @@ function WML.OnHide()
   ns.Emit("FG_WORLDMAP_VIEW", "hide")
 end
 
+-- Functions that run on every cursor poll of the map (the one handler of this module serves them all).
+local cursorListeners = {}
+function WML.OnCursor(fn)
+  cursorListeners[#cursorListeners + 1] = fn
+end
+
 -- The click and cursor handlers write into Blizzard's handler lists, so they are added once, out of
 -- combat; PLAYER_REGEN_ENABLED calls this again when the map attached during a fight.
 local function addHandlers()
@@ -1213,6 +1219,9 @@ local function addHandlers()
   end
   if type(field(map, "AddCursorHandler")) == "function" then
     pcall(map.AddCursorHandler, map, function()
+      for _, listener in ipairs(cursorListeners) do
+        ns.Safe("wm-cursor", listener)
+      end
       if placing and not ns.CombatLocked() then
         return CURSOR
       end

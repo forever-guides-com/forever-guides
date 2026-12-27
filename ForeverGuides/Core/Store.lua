@@ -6,7 +6,7 @@ local U = ns.U
 local Store = {}
 ns.Store = Store
 
-Store.SCHEMA = 7
+Store.SCHEMA = 9
 Store.CHAR_SCHEMA = 1
 
 -- Default settings of one kind of gathering sparkles (the module's amber white, size and height of the first version, the
@@ -105,6 +105,16 @@ Store.defaults = {
     dungeonPinScale = 100,
     -- Items tab of the instances page: "boss" (accordion by boss) or "all" (one list).
     instancesItemsView = "boss",
+    -- Way to the access of an instance (Modules/QuestGraphView.lua): tree zoom in percent, 50 to 100, list instead
+    -- of tree, steps of the other faction shown.
+    questGraphZoom = 100,
+    questGraphList = false,
+    questGraphOtherSide = false,
+    -- Quests tab of the instances page (Modules/QuestTreeView.lua): the tree instead of the list, the detail next to
+    -- the tree.
+    questsTree = true,
+    -- Zoom of that tree in percent, 80 to 130.
+    questsZoom = 100,
     -- Quests tab of the instances page: faction filter "all", "A" or "H". Not set: the faction of the player.
     mapTab = "azeroth",
     -- Map page: places the filters hide are dimmed instead of dropped.
@@ -256,6 +266,43 @@ Store.defaults = {
     rareAlert = true,
     rareSound = true,
     rareWindow = true,
+    -- Instance progress window (Modules/InstanceRunWindow.lua): shown inside dungeons, raids and solo, position
+    -- locked, scale in percent (70 to 150), the rare section. The position is saved per character. Off until the
+    -- player decides (first-instance question, settings card, news button); instRunDecided records that decision.
+    instRunWindow = false,
+    instRunDecided = false,
+    instRunRaids = true,
+    instRunSolo = true,
+    instRunLocked = false,
+    instRunScale = 100,
+    instRunRares = true,
+    -- Gold line of the window: "looted" (only the gold taken in) or "total" (plus the vendor value of the looted
+    -- items of the qualities switched on). instRunAskReset: the question on re-entering a run with progress.
+    instRunGoldMode = "looted",
+    instRunValueGray = true,
+    instRunValueWhite = true,
+    instRunValueGreen = false,
+    instRunValueBlue = false,
+    instRunAskReset = true,
+    -- Farm session (Modules/FarmSession.lua): the window, the value that counts ("auto" = auction price, else vendor;
+    -- "vendor"; "ah") and the item qualities that count (0 gray to 4 epic), idle time leaving the session clock.
+    farmWindow = false,
+    farmLocked = false,
+    farmScale = 100,
+    farmValueMode = "auto",
+    farmValueGray = true,
+    farmValueWhite = true,
+    farmValueGreen = true,
+    farmValueBlue = true,
+    farmValuePurple = true,
+    farmIdlePause = true,
+    -- Spawn areas of the hunted item and of "Show on map" on the world map (Modules/FarmAreas.lua).
+    farmAreas = true,
+    -- The hunt (Modules/FarmHunt.lua): a waypoint to the nearest farm spot, a chat line for every find of the
+    -- hunted item and for the goal, and ending the hunt when the goal is reached.
+    huntWaypoint = true,
+    huntNotify = true,
+    huntAutoStop = false,
     rareCenterText = true,
     rareChat = true,
     -- Zone transition arrows (Modules/WorldMapZoneArrows.lua, Modules/MapZoneArrows.lua): on the maps, the
@@ -276,7 +323,8 @@ Store.defaults = {
     -- Dungeon map in Blizzard's world map while inside a dungeon (Modules/DungeonWorldMap.lua).
     dungeonWorldMap = true,
     -- Ask when entering an instance with saved boss progress whether a new run begins (Modules/BossReset.lua).
-    bossResetPrompt = true,
+    -- Off by default: the question on entering is opt-in, the manual reset on the boss tab stays.
+    bossResetPrompt = false,
     -- Item level on items (Modules/ItemLevelOverlay.lua): corner TOPRIGHT, BOTTOMRIGHT or TOPLEFT,
     -- lowest quality shown (1 = common), font size 9 to 16.
     itemLevel = true,
@@ -321,10 +369,13 @@ Store.defaults = {
     -- Skill order at the game's talent window (Modules/TalentFrameOrder.lua): numbers on the talents, side panel.
     talentFrameNumbers = false,
     talentFramePanel = true,
-    -- Tooltips (Modules/TooltipTweaks.lua): lines for item level, vendor price, ids, the target and class color
+    -- Tooltips (Modules/TooltipTweaks.lua): lines for item level, vendor price, disenchant yield (Modules/DisenchantTooltip.lua), ids, the target and class color
     -- of units, guild rank, tooltip at the cursor, no unit tooltips in combat, scale in percent.
     tipItemLevel = true,
     tipSellPrice = true,
+    disenchantTip = true,
+    -- Disenchant tab of the auction house panel (Modules/AuctionDisenchant.lua).
+    disenchantScan = true,
     tipItemId = false,
     tipSpellId = false,
     tipUnitTarget = true,
@@ -353,6 +404,9 @@ Store.defaults = {
       layouts = {},
       alpha = 1,
       autoPause = false,
+      -- Time without input (movement, combat, casting, windows) that pauses the session; 30 to 600 seconds.
+      idlePause = true,
+      idleAfter = 120,
       -- A session is the time since the last login: a new login after a break starts a new one.
       sessionResetOnLogin = true,
       -- Number of the last settings migration (Store.migrateXpSession); a fresh database starts at the latest.
@@ -530,6 +584,14 @@ Store.defaults = {
     autoSocialAcceptGuild = false,
     autoSocialAcceptContacts = false,
     autoSocialDecline = false,
+    -- Thanks for buffs of other players (Modules/Thanks.lua): mode emote, whisper or say, own text with
+    -- {name} and {spell} (empty = language default), minutes of pause per caster, filters.
+    thanks = false,
+    thanksMode = "emote",
+    thanksText = "",
+    thanksCooldown = 5,
+    thanksNoInstance = false,
+    thanksStrangersOnly = false,
     -- Confirms the dungeon finder role check and the group role poll (Modules/AutoRoleCheck.lua).
     autoRoleCheck = false,
     autoRelease = false,
@@ -725,6 +787,40 @@ Store.defaults = {
     durabilityOnlyBelowPct = 50,
     durabilityWarn = false,
     durabilityWarnPct = 25,
+    -- Gear bars (Modules/GearBar.lua, GearBarLogic.lua): worn items on bars with a flyout of fitting items. Off by
+    -- default. `bars` (ordered list of { id, name, slots, vertical, scale, size, locked, show, alphaCombat,
+    -- alphaIdle, open, dir, cols }) has no default on purpose (a list would be refilled index by index): absent means
+    -- one bar with the two trinkets. The same goes for rotationPrio ({ [slot] = { itemId, ... } }) and rotationItems
+    -- ({ [itemId] = { keep, delay } }); in `bars` the item choice `pick` ({ [slot] = { mode, only = { [itemId] = true }, hide } }) is such a list as well. The position is per character and bar in ForeverGuidesCharDB.gearBars[id]. A bar is "global" (no scope stored: every character, switched off per character in ForeverGuidesCharDB.gearBarsOff[id]) or scope = "char" with owner = "Name-Realm" (only that character).
+    gearBar = {
+      enabled = false,
+      combatWeaponSwap = true,
+      rotation = false,
+      rotationRings = false,
+      rotationMin = 30,
+      mountSwap = false,
+      mountSlot = 14,
+      mountNoInstance = true,
+      mountNoPvp = true,
+      mountNoTarget = true,
+      showProfessionItems = false,
+      showFishingPoles = true,
+      gatherGear = false,
+      gatherHerbs = true,
+      gatherMining = true,
+      gatherSkinning = true,
+      craftGear = false,
+      argentSwap = false,
+      argentSlot = 13,
+      alertSoon = false,
+      alertSoonSeconds = 10,
+      alertChat = true,
+      alertCenter = false,
+      alertSound = false,
+      alertFlash = true,
+      setSwitchSpec = true,
+      specSwitchSet = true,
+    },
     -- Instance reset (Modules/InstanceReset.lua): one group chat line with the names after the player reset
     -- instances. Only in groups, off by default (opt-in: the line is written in the player's name).
     instanceResetAnnounce = false,
@@ -910,6 +1006,8 @@ Store.defaults = {
   rareSightings = { v = 1, items = {} },
   -- Rare enemies killed, npc id -> last time, at most 500 (Modules/RareLogic.lua), account wide, validated on every write.
   rareKills = { v = 1, items = {} },
+  -- NPC names in the client language, locale -> npc id -> name (Modules/NpcNamesLogic.lua), account wide, validated on every write.
+  npcNames = {},
   -- Loot seen in game per boss (Modules/LootCapture.lua), validated on first read.
   lootCapture = { v = 1, sinceBuild = "", npcs = {}, objects = {} },
   -- Character overview (Modules/CharRoster.lua, RosterTodos.lua): own todo rows, row switches
@@ -957,6 +1055,15 @@ Store.charDefaults = {
   libraryBooksRead = {},
   -- XP bar (Modules/XpTracker.lua): session (empty = none yet) and the played seconds at the start of each level.
   xp = { levelStart = {}, session = {} },
+  -- Instance runs (Modules/InstanceRun.lua, state in InstanceRunLogic.lua): list in creation order, at most 50.
+  instanceRuns = {},
+  -- Position of the instance progress window { point, rel, x, y } once moved (Modules/InstanceRunWindow.lua).
+  instRunWindow = {},
+  -- The one-time question whether to show the instance progress window was asked (Modules/InstanceRunAsk.lua).
+  instRunAsked = false,
+  -- Farm session (Modules/FarmSession.lua): the running session, the last finished ones (newest last, at most 20)
+  -- and the position of the window. search = the filters of the Hunt tab that stay (Modules/FarmPageSearch.lua).
+  farm = { session = {}, history = {}, window = {}, search = {} },
   -- Free areas (Modules/AreaWindow.lua): [id] = { x, y, scale, shown, locked }, the account's areas live in
   -- settings.areas. A layoutId an older version stored here is not read any more and not deleted.
   areas = {},
@@ -1100,6 +1207,30 @@ Store.migrations[7] = function(db)
   for _, item in pairs(items) do
     CL.UpgradeElements(type(item) == "table" and item.layout or nil)
   end
+end
+
+-- Schema 8: the reset question on entering an instance was on by default and is off now. Existing profiles go
+-- back to off once; switching it on again in the settings is a choice the player makes.
+Store.migrations[8] = function(db)
+  if type(db.settings) == "table" then
+    db.settings.bossResetPrompt = false
+  end
+end
+
+-- Schema 9: the gear bar became a list of bars. The single bar of schema 7 (slots and layout in the flat fields of
+-- settings.gearBar) becomes the bar "1"; the flat fields are dropped. Without the logic module the fields stay and
+-- GearBarLogic.CleanBars reads them the same way.
+Store.migrations[9] = function(db)
+  local GB = ns.GearBarLogic
+  local bar = type(db.settings) == "table" and db.settings.gearBar or nil
+  if not (GB and type(bar) == "table" and bar.bars == nil) then
+    return
+  end
+  bar.bars = GB.CleanBars(bar)
+  for key in pairs(GB.BAR_DEFAULTS) do
+    bar[key] = nil
+  end
+  bar.slots = nil
 end
 
 local function detectSchema(db)
@@ -1344,6 +1475,18 @@ function Store.migratePriceHouses(account)
   end
 end
 
+-- The position of the first gear bar was one table per character; it is the position of bar "1" now.
+function Store.migrateGearBarPos(char)
+  if type(char.gearBarPos) ~= "table" then
+    return
+  end
+  if type(char.gearBars) ~= "table" then
+    char.gearBars = {}
+  end
+  char.gearBars["1"] = char.gearBars["1"] or char.gearBarPos
+  char.gearBarPos = nil
+end
+
 function Store.init(account, char)
   account = type(account) == "table" and account or {}
   char = type(char) == "table" and char or {}
@@ -1362,6 +1505,7 @@ function Store.init(account, char)
   Store.migratePriceHouses(account)
   Store.migrateInviteStyle(account)
   Store.cleanFontScales(account)
+  Store.migrateGearBarPos(char)
   if ns.Consent then
     ns.Consent.Migrate(account, char)
   end

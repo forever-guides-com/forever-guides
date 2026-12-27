@@ -19,6 +19,7 @@ ns.AddLocale("enUS", {
   ["instances.head.quests.other"] = "%d quests",
   ["instances.pick.text"] = "Pick a dungeon or raid from the list to see its bosses, quests, rewards and entrance.",
   ["instances.abilities"] = "Abilities",
+  ["instances.bosses.loot"] = "Loot",
   ["instances.abilities.none"] = "Abilities: not recorded yet",
   ["instances.abilities.summary"] = "Abilities are recorded for %d of %d bosses.",
   ["instances.bosses.level"] = "Level %d",
@@ -65,6 +66,7 @@ ns.AddLocale("deDE", {
   ["instances.head.quests.other"] = "%d Quests",
   ["instances.pick.text"] = "Wähle einen Dungeon oder Raid aus der Liste, dann siehst du Bosse, Quests, Belohnungen und Eingang.",
   ["instances.abilities"] = "Fähigkeiten",
+  ["instances.bosses.loot"] = "Beute",
   ["instances.abilities.none"] = "Fähigkeiten: noch nicht erfasst",
   ["instances.abilities.summary"] = "Bei %d von %d Bossen sind Fähigkeiten erfasst.",
   ["instances.bosses.level"] = "Stufe %d",
@@ -850,10 +852,30 @@ local function makeBossRow(parent, opts)
   -- Portrait and name open the 3D model of a boss that has one.
   row.modelPic = ns.BossModelWindow.Hotspot(row, row.portrait)
   row.modelName = ns.BossModelWindow.Hotspot(row, row.name, true)
+  -- Loot button of the heading: the items tab with the loot of this boss.
+  if heading then
+    local function toLoot()
+      local path = row.inst and IV.BossRoute(row.inst, row.boss, "items")
+      if path then
+        ns.Router:navigate(path)
+      end
+    end
+    row.loot = W.Button(row, {
+      key = "instances.bosses.loot",
+      width = 90,
+      height = 24,
+      onClick = toLoot,
+    })
+  end
 
   function row:fgLayout(width)
     local textX = IV.PORTRAIT + 12
     local shareW = self.share:IsShown() and (self.share:GetWidth() + 8) or 0
+    if self.loot and self.loot:IsShown() then
+      self.loot:ClearAllPoints()
+      self.loot:SetPoint("TOPRIGHT", self, "TOPRIGHT", -shareW, -PAD)
+      shareW = shareW + self.loot:GetWidth() + 8
+    end
     local textW = math.max(40, width - textX - shareW)
     self.share:ClearAllPoints()
     self.share:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -PAD)
@@ -893,7 +915,13 @@ local function makeBossRow(parent, opts)
         y = y + math.ceil(self.names:GetStringHeight()) + 2
       end
     end
-    return math.max(IV.PORTRAIT + PAD * 2, y + PAD, self.share:IsShown() and (PAD * 2 + self.share:GetHeight()) or 0)
+    local lootH = self.loot and self.loot:IsShown() and (PAD * 2 + self.loot:GetHeight()) or 0
+    return math.max(
+      IV.PORTRAIT + PAD * 2,
+      y + PAD,
+      self.share:IsShown() and (PAD * 2 + self.share:GetHeight()) or 0,
+      lootH
+    )
   end
   return row
 end
@@ -942,10 +970,20 @@ function IV.BossSharePayload(inst, boss)
   return "instances/" .. R.InstanceSlug(inst) .. "/bosses/" .. boss.eid
 end
 
+-- Route of a tab of the instance with the boss chosen (instances/<slug>/<tab>/<eid>), nil without an encounter ID.
+function IV.BossRoute(inst, boss, tab)
+  local share = IV.BossSharePayload(inst, boss)
+  return share and (share:gsub("/bosses/", "/" .. tab .. "/"))
+end
+
 -- item = { inst, boss, index }; heading rows also take position and total (place among the regular bosses) or
 -- rare = true.
 local function paintBossRow(row, item)
   local boss = item.boss
+  row.inst, row.boss = item.inst, boss
+  if row.loot then
+    row.loot:SetShown(IV.BossRoute(item.inst, boss, "items") ~= nil)
+  end
   row.share:SetTarget(IV.BossSharePayload(item.inst, boss))
   local progress = IV.ProgressText(item.inst, item.index)
   if row.heading then

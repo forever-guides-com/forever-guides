@@ -519,7 +519,7 @@ local function applyRules(a)
     repaint(a)
   end
   local visible = AL.Visible(item, LS.Get())
-  f:SetAlpha(visible and 1 or 0)
+  ns.Cursor.SetOverlayAlpha(f, visible and 1 or 0)
   applyMouse(a)
   updateGear(a)
   f:SetMovable(not p.locked)

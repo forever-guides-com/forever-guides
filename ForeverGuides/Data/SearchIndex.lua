@@ -86,6 +86,7 @@ ns.Data.SearchIndex = {
     { "Schlachtrüstung der Ehre", "Battlegear of Valor", "s189" },
     { "Thero-shan's Gewand", "Garb of Thero-shan", "s221" },
     { "Schuppe der Götter", "Scale of the Gods", "s241" },
+    { "Seele des Eskhandar", "Spirit of Eskhandar", "s261" },
     { "Schlachtrüstung des Feldherren", "Champion's Battlegear", "s281" },
     { "Schlachtrüstung des Feldkommandanten", "Lieutenant Commander's Battlegear", "s282" },
     { "Erderschütterer des Feldherren", "Champion's Earthshaker", "s301" },
@@ -256,7 +257,6 @@ ns.Data.SearchIndex = {
     { "Die Erdenwut", "The Earthfury", "s2143" },
     { "Rüstung des Riesenjägers", "Giantstalker Armor", "s2144" },
     { "Rüstung des Rechtbringers", "Lawbringer Armor", "s2145" },
-    { "Schlachtrüstung der Macht", "Battlegear of Might", "s2146" },
   },
   gather = {
     { "Thoriumerz", "Thorium Ore", "10620", "mining" },

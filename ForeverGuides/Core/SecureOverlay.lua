@@ -5,8 +5,11 @@
 -- fight. Everything here that touches the button (attributes, size, points, mouse, show/hide) runs out of combat.
 --
 -- API (ns.SecureOverlay):
---   New(name)                  overlay or nil (no secure button, or in combat); overlay.frame is the button, name
---                              is its optional global name (a key binding clicks it by name)
+--   New(name, opts)            overlay or nil (no secure button, or in combat); overlay.frame is the button, name
+--                              is its optional global name (a key binding clicks it by name). opts.stay = true
+--                              leaves out the state driver: the button stays clickable in combat with the macro
+--                              it had (for a window that cannot change in combat), its owner must not rely on
+--                              a hide in combat
 --   overlay:Sync(anchor, macro, level)
 --                              arms with the macro and lays it over the anchor (level above the anchor frame by
 --                              `level`, default 2); no macro or no visible anchor makes it inert. Out of combat
@@ -20,7 +23,7 @@ local TEMPLATE = "SecureActionButtonTemplate"
 local DRIVER = "[combat] hide; show"
 local LEVEL = 2
 
-function SO.New(name)
+function SO.New(name, opts)
   local make, driver, parent = rawget(_G, "CreateFrame"), rawget(_G, "RegisterStateDriver"), rawget(_G, "UIParent")
   if type(make) ~= "function" or type(driver) ~= "function" or type(parent) ~= "table" or ns.InCombat() then
     return nil
@@ -29,7 +32,7 @@ function SO.New(name)
   if not (ok and type(frame) == "table") then
     return nil
   end
-  if not pcall(driver, frame, "visibility", DRIVER) then
+  if not (opts and opts.stay) and not pcall(driver, frame, "visibility", DRIVER) then
     return nil
   end
   frame:RegisterForClicks("AnyUp", "AnyDown")

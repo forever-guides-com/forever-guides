@@ -139,7 +139,7 @@ ForeverGuides.DungeonRoutes["Blackrock Depths"] = {
     },
     w={
       {f=2,t={de="Kohlenbecken mit den Fackeln der Shadowforge Flame Keeper anzünden",en="Light the braziers with torches dropped by Shadowforge Flame Keepers"},x=0.6617,y=0.1056},
-      {f=2,t={de="Kernfragment: Einstimmung für den Geschmolzenen Kern",en="Core Fragment: attunement to Molten Core"},x=0.6714,y=0.3515},
+      {f=2,t={de="Kernfragment: Einstimmung für den Geschmolzenen Kern",en="Core Fragment: access to Molten Core"},x=0.6714,y=0.3515},
       {f=2,t={de="Schwarze Schmiede",en="Black Forge"},x=0.6763,y=0.2564},
       {f=2,t={de="Hier das Schloss benutzen: öffnet den Weg zur Westgarnison",en="Use the Shadowforge Lock here: it opens the way to the West Garrison"},x=0.4199,y=0.9004},
       {f=1,t={de="Kharan Mighthammer (Quest)",en="Kharan Mighthammer (quest)"},x=0.5118,y=0.823},

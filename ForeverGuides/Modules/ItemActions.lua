@@ -5,6 +5,12 @@
 -- Both clicks are game conventions and stay fixed, see docs/TASTENKOMBINATIONEN.md (class b).
 --   IA.ItemId(x)            item ID from a number, "item:123" or a full item link, else nil
 --   IA.Insert(id)           link into the chat, true when it was inserted at once
+--   IA.WithLink(id, fn)     fn(link) with the client's link, at once or once the item has loaded; fn(nil) when
+--                           the client cannot know the item. Returns ranNow and fn's result when it ran at once.
+--   IA.InsertText(text, open)  a finished link into the open edit box; open: else opens the chat with it
+--   IA.Share(id, name, open)   the item's real link into the chat (also for an uncached item); "[name]" stands
+--                              in only when the item can never load
+--   IA.ShareRecipe(spell, item, name)  a recipe into the chat: the item it makes, else the spell link
 --   IA.Preview(id)          opens the preview
 --   IA.Click(x, button)     runs the gesture held right now, true when it took the click (plain click: false)
 --   IA.Bind(frame, source)  hover tooltip and the two clicks on a frame; source is an item ID or a function
@@ -42,45 +48,98 @@ local function cachedLink(id)
   return ok and type(link) == "string" and link ~= "" and link or nil
 end
 
-local function insertLink(link)
+-- Into the open chat edit box. open: when no box takes it, the chat opens with the text in it.
+function IA.InsertText(text, open)
+  if type(text) ~= "string" or text == "" then
+    return false
+  end
   local util = rawget(_G, "ChatFrameUtil")
   util = type(util) == "table" and util or {}
   local insert = util.InsertLink or rawget(_G, "ChatEdit_InsertLink")
-  if type(insert) ~= "function" then
-    return false
+  if type(insert) == "function" then
+    local ok, done = pcall(insert, text)
+    if ok and done == true then
+      return true
+    end
   end
-  local ok, done = pcall(insert, link)
-  return ok and done == true
+  local chat = open and (util.OpenChat or rawget(_G, "ChatFrame_OpenChat")) or nil
+  if type(chat) == "function" then
+    return (pcall(chat, text))
+  end
+  return false
 end
 
-function IA.Insert(x)
+-- False only when the client says the item does not exist; true while it cannot tell.
+local function mayExist(id)
+  local fn = itemApi("DoesItemExistByID")
+  if type(fn) ~= "function" then
+    return true
+  end
+  local ok, exists = pcall(fn, id)
+  return not ok or exists ~= false
+end
+
+function IA.WithLink(x, fn)
   local id = IA.ItemId(x)
-  if not id then
-    return false
+  local link = id and cachedLink(id) or nil
+  if link or not id or not mayExist(id) then
+    return true, fn(link)
   end
-  local link = cachedLink(id)
-  if link then
-    return insertLink(link)
-  end
-  -- Not cached: ask the client, insert when the data is there.
+  -- Not cached: ask the client, fn runs when the data is there.
   local item = rawget(_G, "Item")
   if type(item) == "table" and type(item.CreateFromItemID) == "function" then
     local ok, obj = pcall(item.CreateFromItemID, item, id)
     if ok and type(obj) == "table" and type(obj.ContinueOnItemLoad) == "function" then
-      pcall(obj.ContinueOnItemLoad, obj, function()
-        local loaded = cachedLink(id)
-        if loaded then
-          insertLink(loaded)
-        end
+      local started = pcall(obj.ContinueOnItemLoad, obj, function()
+        fn(cachedLink(id))
       end)
-      return false
+      if started then
+        return false
+      end
     end
   end
   local request = itemApi("RequestLoadItemDataByID")
   if type(request) == "function" then
     pcall(request, id)
   end
-  return false
+  return true, fn(nil)
+end
+
+-- A plain "[name]" is the last resort only: the chat refuses a self-built item link.
+local function plain(name)
+  return type(name) == "string" and name ~= "" and ("[" .. name .. "]") or nil
+end
+
+function IA.Share(x, name, open)
+  local now, done = IA.WithLink(x, function(link)
+    local text = link or plain(name)
+    return text ~= nil and IA.InsertText(text, open)
+  end)
+  return now and done == true
+end
+
+function IA.Insert(x)
+  return IA.Share(x, nil, false)
+end
+
+-- The client's spell link, nil when it has none.
+function IA.SpellLink(id)
+  local api = rawget(_G, "C_Spell")
+  local fn = type(api) == "table" and api.GetSpellLink or rawget(_G, "GetSpellLink")
+  if type(id) ~= "number" or type(fn) ~= "function" then
+    return nil
+  end
+  local ok, link = pcall(fn, id)
+  return ok and type(link) == "string" and link ~= "" and link or nil
+end
+
+-- A recipe that makes an item shares that item, any other recipe its spell. Opens the chat when no box is open.
+function IA.ShareRecipe(spell, item, name)
+  if IA.ItemId(item) then
+    return IA.Share(item, name, true)
+  end
+  local text = IA.SpellLink(spell) or plain(name)
+  return text ~= nil and IA.InsertText(text, true)
 end
 
 -- False only when the client knows the item and it has no equipment slot (nothing to try on).
@@ -120,6 +179,11 @@ end
 
 local function ctrlDown()
   return type(IsControlKeyDown) == "function" and IsControlKeyDown() == true
+end
+
+-- A finished link into the chat while Shift is held (the game's convention); false when it did not go in.
+function IA.ShiftInsert(text)
+  return shiftDown() and IA.InsertText(text, true)
 end
 
 function IA.Click(x, button)

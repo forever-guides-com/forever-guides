@@ -257,6 +257,117 @@ function W.HScrollArea(parent, opts)
   return area
 end
 
+-- PanArea: a clipped view over content of its own size that scrolls both ways (a canvas). Drag with the left button
+-- on empty canvas pans, the wheel scrolls up and down, Shift and wheel sideways, Ctrl and wheel calls opts.onZoom(
+-- direction). A wheel the content cannot use goes on to opts.passTo (the scroll area of the page). Both bars sit
+-- outside the view, so they never cover the content. area.content is the child to fill;
+-- area:SetLayout(width, height, contentWidth, contentHeight) sizes everything, clamps the position and returns height.
+local PAN_BAR = HBAR + HBAR_GAP
+function W.PanArea(parent, opts)
+  opts = opts or {}
+  local area = CreateFrame("Frame", nil, parent)
+  local view = CreateFrame("ScrollFrame", nil, area)
+  view:SetPoint("TOPLEFT")
+  view:SetClipsChildren(true)
+  local content = CreateFrame("Frame", nil, view)
+  content:SetSize(1, 1)
+  view:SetScrollChild(content)
+  area.view, area.content = view, content
+  local px, py, rangeX, rangeY, viewW, viewH = 0, 0, 0, 0, 1, 1
+  local hbar, vhost, vbar
+  local function update()
+    hbar:Update(rangeX > 0 and viewW / (viewW + rangeX) or 1, rangeX > 0 and px / rangeX or 0)
+    vbar:Update(rangeY > 0 and viewH / (viewH + rangeY) or 1, rangeY > 0 and py / rangeY or 0)
+  end
+  function area:GetScroll()
+    return px, py
+  end
+  function area:GetRange()
+    return rangeX, rangeY
+  end
+  function area:ScrollTo(x, y)
+    px, py = U.clamp(x or px, 0, rangeX), U.clamp(y or py, 0, rangeY)
+    view:SetHorizontalScroll(px)
+    view:SetVerticalScroll(py)
+    update()
+    if opts.onScroll then
+      opts.onScroll(px, py)
+    end
+  end
+  hbar = hscrollbar(area, function(frac)
+    area:ScrollTo(rangeX * frac, nil)
+  end, function(direction)
+    area:ScrollTo(px + direction * viewW, nil)
+  end)
+  hbar:SetPoint("TOPLEFT", view, "BOTTOMLEFT", 0, -HBAR_GAP)
+  hbar:SetPoint("TOPRIGHT", view, "BOTTOMRIGHT", 0, -HBAR_GAP)
+  vhost = CreateFrame("Frame", nil, area)
+  vhost:SetWidth(PAN_BAR)
+  vhost:SetPoint("TOPLEFT", view, "TOPRIGHT", 0, 0)
+  vhost:SetPoint("BOTTOMLEFT", view, "BOTTOMRIGHT", 0, 0)
+  vbar = scrollbar(vhost, function(frac)
+    area:ScrollTo(nil, rangeY * frac)
+  end)
+  area.hbar, area.vbar = hbar, vbar
+
+  function area:SetLayout(width, height, contentWidth, contentHeight)
+    viewW, viewH = math.max(1, width - PAN_BAR), math.max(1, height - PAN_BAR)
+    rangeX, rangeY = math.max(0, contentWidth - viewW), math.max(0, contentHeight - viewH)
+    area:SetSize(width, height)
+    view:SetSize(viewW, viewH)
+    content:SetSize(math.max(1, contentWidth), math.max(1, contentHeight))
+    area:ScrollTo(px, py)
+    return height
+  end
+
+  view:EnableMouseWheel(true)
+  view:SetScript("OnMouseWheel", function(_, delta)
+    local ctrl, shift = rawget(_G, "IsControlKeyDown"), rawget(_G, "IsShiftKeyDown")
+    if ctrl and ctrl() then
+      if opts.onZoom then
+        opts.onZoom(delta > 0 and 1 or -1)
+      end
+    elseif shift and shift() then
+      area:ScrollTo(px - delta * WHEEL_STEP, nil)
+    elseif rangeY > 0 then
+      area:ScrollTo(nil, py - delta * WHEEL_STEP)
+    else
+      local pass = opts.passTo and opts.passTo:GetScript("OnMouseWheel")
+      if pass then
+        pass(opts.passTo, delta)
+      end
+    end
+  end)
+
+  -- Drag on empty canvas: the content follows the cursor; OnUpdate polls the button like the bars do.
+  content:EnableMouse(true)
+  content:SetScript("OnMouseDown", function(self, button)
+    if button ~= "LeftButton" then
+      return
+    end
+    local sx, sy = GetCursorPosition()
+    if type(sx) ~= "number" or type(sy) ~= "number" then
+      return
+    end
+    local x0, y0 = px, py
+    self:SetScript("OnUpdate", function(me)
+      if not IsMouseButtonDown("LeftButton") then
+        me:SetScript("OnUpdate", nil)
+        return
+      end
+      local cx, cy = GetCursorPosition()
+      local scale = view:GetEffectiveScale()
+      if type(cx) == "number" and type(cy) == "number" and type(scale) == "number" and scale > 0 then
+        area:ScrollTo(x0 - (cx - sx) / scale, y0 + (cy - sy) / scale)
+      end
+    end)
+  end)
+  content:SetScript("OnMouseUp", function(self)
+    self:SetScript("OnUpdate", nil)
+  end)
+  return area
+end
+
 -- Vertical stack layout inside a ScrollArea content frame. Items stretch
 -- to the full width; wrapped text recomputes its height on relayout.
 local Stack = {}
@@ -330,7 +441,13 @@ function Stack:Layout()
       end
       if o.share then
         o.share:ClearAllPoints()
-        o.share:SetPoint("TOPRIGHT", self.parent, "TOPRIGHT", -self.pad, y - math.max(0, math.floor((h - o.share:GetHeight()) / 2)))
+        o.share:SetPoint(
+          "TOPRIGHT",
+          self.parent,
+          "TOPRIGHT",
+          -self.pad,
+          y - math.max(0, math.floor((h - o.share:GetHeight()) / 2))
+        )
         o.share:Show()
       end
       y = y - h - (o.gap or Theme.space.stack)
@@ -367,6 +484,22 @@ function W.Grid(parent, cards, cardHeight, gap)
   end
   return f
 end
+
+-- Hands a wheel turn to the nearest wheel-enabled ancestor (the page scroll behind a list that cannot move).
+local function passWheel(frame, delta)
+  local node = frame:GetParent()
+  while node do
+    if node.IsMouseWheelEnabled and node:IsMouseWheelEnabled() then
+      local fn = node:GetScript("OnMouseWheel")
+      if fn then
+        fn(node, delta)
+        return
+      end
+    end
+    node = node:GetParent()
+  end
+end
+W.PassWheel = passWheel
 
 -- Virtual list. opts: rowHeight, createRow(parent) -> row, bindRow(row, item, index), onActivate(item),
 -- onReorder(item, anchor, after) enables drag and drop of rows (drop before
@@ -441,9 +574,12 @@ function W.ScrollList(parent, opts)
       refresh()
     end
   end
+  -- Returns whether the list moved.
   function f:ScrollBy(n)
+    local before = offset
     offset = U.clamp(offset + n, 0, maxOffset())
     refresh()
+    return offset ~= before
   end
   -- Scrolls just far enough to show the item at data index `index`.
   function f:Reveal(index)
@@ -776,7 +912,10 @@ function W.ScrollList(parent, opts)
   end
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(_, delta)
-    f:ScrollBy(-delta * 3)
+    -- A list at its end or without overflow leaves the wheel to the page behind it.
+    if not f:ScrollBy(-delta * 3) then
+      passWheel(f, delta)
+    end
   end)
   f:SetScript("OnSizeChanged", function()
     ns.Debounce(f, 0.05, refresh)

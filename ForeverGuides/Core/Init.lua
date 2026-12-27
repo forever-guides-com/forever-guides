@@ -42,7 +42,7 @@ BINDING_NAME_FOREVERGUIDES_SEARCH = ns.L["binding.search"]
 BINDING_NAME_FOREVERGUIDES_DOCK = ns.L["binding.dock"]
 BINDING_NAME_FOREVERGUIDES_SHOT = ns.L["binding.shot"]
 for _, b in ipairs(ns.KeyBindings.list) do
-  if b.fn then
+  if b.fn or b.click then
     _G["BINDING_NAME_" .. b.name] = ns.L[b.label]
   end
 end

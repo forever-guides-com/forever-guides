@@ -320,6 +320,7 @@ local function refresh(page)
   page.tooltip.Refresh()
   page.showOther.Refresh()
   page.live.Refresh()
+  page.disenchantScan.Refresh()
   if not page.days.edit:HasFocus() then
     page.days.edit:SetText(tostring(AS.MaxAgeDays()))
   end
@@ -554,7 +555,19 @@ function AS.Build(parent)
       Store.set("settings.priceDb.live", v)
     end,
   })
-  stack:Add(page.live, { height = 22, gap = 8 })
+  stack:Add(page.live, { height = 22, gap = 6 })
+  page.disenchantScan = W.Checkbox(content, {
+    key = "auctionset.disenchantScan",
+    tooltip = "auctionset.disenchantScan",
+    tooltipText = "auctionset.disenchantScanTip",
+    get = function()
+      return ns.DisenchantScan.Enabled()
+    end,
+    set = function(v)
+      Store.set("settings.disenchantScan", v)
+    end,
+  })
+  stack:Add(page.disenchantScan, { height = 22, gap = 8 })
   stack:Add(text("ui", "text", "auctionset.days"), { gap = 4 })
   page.days = W.EditBox(content, {
     height = 26,
@@ -612,6 +625,7 @@ function AS.Build(parent)
     page.tooltip,
     page.showOther,
     page.live,
+    page.disenchantScan,
     page.days,
     page.clear,
   }

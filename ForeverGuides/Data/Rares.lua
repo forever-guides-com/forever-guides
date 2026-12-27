@@ -1,9 +1,9 @@
--- Generated data, do not edit. Data as of 2026-11-25.
+-- Generated data, do not edit. Data as of 2026-12-22.
 local _, ns = ...
 ns.Data = ns.Data or {}
 ns.Data.Rares = {
   v = 1,
-  build = "1.60.1.71139",
+  build = "1.60.1.71619",
   -- [npc id] = { l = level, e = 1 for elite, n = { de, en } name, p = { [map id] = { x, y, ... } } points in
   --   percent of the map, the first pair is the main point, i = { item id, chance in percent, ... } loot, best chance first }
   npcs = {

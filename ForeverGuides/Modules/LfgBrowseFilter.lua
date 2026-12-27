@@ -452,14 +452,17 @@ function H.Ensure()
 end
 
 function H.DiagLine()
+  local panel = ns.LfgFilterPanel
+  local okPanel, place = pcall(panel and panel.DiagText or function() end)
   return string.format(
-    "lfg filter: hook=%s offered=%s foreign=%s paused=%s list=%d/%d",
+    "lfg filter: hook=%s offered=%s foreign=%s paused=%s list=%d/%d %s",
     installed and "yes" or "no",
     H.Offered() and "yes" or "no",
     H.Foreign() and "yes" or "no",
     paused and "yes" or "no",
     counts.shown,
-    counts.total
+    counts.total,
+    okPanel and place or "panel ?"
   )
 end
 

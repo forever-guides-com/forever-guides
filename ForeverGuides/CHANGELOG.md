@@ -4,6 +4,78 @@ All notable changes to Forever Guides are documented in this file, and the forma
 
 Versions follow major.minor.patch.
 
+## [1.3.0] - 2026-12-27
+
+### Added
+
+- Instance progress: A window in dungeons and raids shows the time, mob XP and gold of your run.
+- Instance progress: Defeated bosses are struck through, optional bosses are marked and rares wear a silver elite frame.
+- Instance progress: A click on a living boss or rare targets it.
+- Instance progress: When you re-enter an instance alive, a question asks whether the tracking starts over or continues.
+- Instance progress: The cog in the title bar sets the gold mode: only looted gold or the total value with grey and white items and optionally green and blue ones at vendor value.
+- Instance progress: The wings of Dire Maul, Scarlet Monastery and Blackrock Spire are recognized.
+- Instance progress: The reset of an instance is detected reliably and a run can also be restarted by hand.
+- Instances: The loot header shows the portrait of the boss, and a switch changes between loot and abilities.
+- Instances: A new Trash category shows the loot of regular enemies with their names, plus missing boss loot in several dungeons.
+- Raids: Hyjal Summit, The Barrow Deeps and Onyxia's Lair show their Forever loot per boss and from trash, The Barrow Deeps with all 9 bosses from the game.
+- Instance quests: The Quests tab shows all quests and chains of an instance as a tree, with accept, kill and turn in as separate steps.
+- Instance quests: A detail panel explains the chosen quest and a zone map shows where it takes place.
+- Instance quests: The canvas can be dragged, Shift plus mouse wheel scrolls sideways and Ctrl plus mouse wheel zooms.
+- Instance quests: The access and key chains of raids and keys are complete for both factions, for example Onyxia and Molten Core.
+- Access: The tab shows the quest steps as a tree or a list with the next steps and skip, and a button opens the chain window.
+- Gear bars: Your equipped items sit on a bar per slot, a click uses them and hovering shows replacements from your bags to swap in.
+- Gear bars: The new page sets up to eight bars, with presets for trinkets, weapons and rings, slot choice on a character sheet, and size, visibility and position per bar.
+- Gear bars: In edit mode you drag each bar to its place, right click pins it and the mouse wheel resizes it.
+- Gear bars: You swap weapons in combat too, a rotation cycles your trinkets and the mount trinket is worn only while mounted.
+- Gear bars: Gathering and crafting gear swap by themselves, and profiles put on a whole set with one click.
+- Gear bars: Sets save the worn items of any slots, a set bar puts them on with one click and you choose the icon and the order on the page.
+- Gear bars: Each bar has its own cog menu and the left click action is set per bar.
+- Gear bars: The swap list filters fishing poles and profession items, and you choose the items per slot.
+- Gear sets: A set can be linked to the primary or secondary talent spec: clicking the set switches the spec and switching the spec puts the set on.
+- Gear sets: Two settings control this out of combat, and /fg gearset spec shows what the client allows.
+- Gear sets: The Sets tab has a fixed header and the item picker offers every item.
+- Thanks for buffs: Optionally you thank automatically when someone buffs you, by emote, by whisper with your own text or in say with name and text.
+- Thanks for buffs: A pause per player, off in instances and strangers only can be set, and say outdoors needs a click.
+- Farm session: From start to stop with pause, resume and reset it counts kills, looted items, gold and auction value.
+- Farm session: Totals and values per hour count only the active time, and a compact window and /fg farm show and control them.
+- Farm page: The new Farm page in the Professions section shows the loot table, the kills per creature and the history on the Session tab.
+- Farm page: The Hunt tab searches items or creatures with level, type and zone filters and lists all sources with rates where known, with waypoint, hunt and show on map.
+- Farm page: The page has the tabs Session and Hunt, the session window can be shown and hidden there, plus a modified click on the minimap button and two key bindings.
+- Farm page: A new data add-on brings the sources of about 8900 items.
+- Farm areas: The spawn areas of the hunted item are drawn on the world and the continent map, also zoomed out, and the setting Farm areas on the map switches them.
+- Farm hunt: The hunt has a goal with progress, sets a waypoint to the nearest farm spot by itself, reports every find and the goal reached and keeps its own history.
+- Farm page: The Hunt tab shows the hunted item with a progress bar, all zones with waypoint and map and the history of your hunts.
+- Farm page: The Hunt tab opens without hitches, separates gear, materials, recipes and consumables and filters by source, quality and sort order.
+- Farm page: The Hunt tab has a new, compact layout with a hunt bar, goal choice by click and an ordered filter toolbar.
+- XP bar: A left click opens a table of statistics per level with the history.
+- Search: The Bars and Sets tabs of the gear bars page can be found by search.
+- Farm hunt: Several hunts run at once, each with its own small window with progress and rate, one of them in focus with waypoint and map areas.
+- Farm hunt: A hunt belongs to the character or to all characters, each counts its own progress and can switch a shared hunt off for itself.
+- Farm hunt: Hunts can be shared as a chat link, a click shows a preview and adds them.
+- Gear bars: A bar belongs to the character that creates it or to all characters, a shared bar can be switched off per character and bars of other characters are copied with one click.
+- Gear bars: Bars and sets can be shared as a chat link, a click shows a preview and adds them to your own character.
+- Tooltip: Items that can be disenchanted show the materials, their worth and what pays most. Each row shows count, chance and price. Can be switched off.
+- Auction house: The new Disenchant tab in the side panel lists weapons and armor worth buying, disenchanting and selling the materials of, with the profit after the cut. Can be switched off.
+- Auction house: When the Disenchant list is empty, it names the reasons, such as prices that are too old or a minimum profit that is too high, and the minimum profit starts at 0 gold.
+
+### Changed
+
+- Data: Content from Season of Discovery is removed, it is not part of Forever.
+- XP bar: Idle and away pauses are cut at the last activity.
+- Recipes: The reagents follow the current game build, and 228 recipes now need different amounts, often fewer.
+- Talents: The descriptions of Power Infusion, Mortal Strike, Enrage, Purification, Infusion of Light and Spearing Strike follow the game, and Iron Will now has 3 ranks.
+- Data: Game build 1.60.1.71619 with all hotfixes, and Hyjal Summit and The Barrow Deeps carry their names from the game.
+
+### Fixed
+
+- Farm areas: The areas on the map have a stronger color and an outline.
+- Farm page: Switching tabs starts at the top, and the mouse wheel keeps scrolling the page over lists that reached their end.
+- Farm HUD: While it is open, the game no longer hitches at regular intervals.
+- Crafting cost: Vendor goods with limited stock no longer count as a material price, so cost and profit follow the auction house.
+- Group finder: The filter panel sits flush at the window again, even when another add-on resizes the window or a button sits far away.
+- Chat links: Items and recipes you share from the add-on with Shift-click always arrive as a clickable link, even when the game has not loaded the item yet.
+- Chat links: Waypoints you share from the waypoint list arrive as a clickable map pin, and a click sets the pin and opens the map.
+
 ## [1.2.3] - 2026-12-05
 
 ### Changed
@@ -922,6 +994,7 @@ Versions follow major.minor.patch.
 - The addon makes no network connections. It only reads and writes game data and the saved variables of your account.
 - The gathering spots feature changes graphics settings of the game while it is on. You can switch it off at any time, and the original settings are restored.
 
+[1.3.0]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/forever-guides-com/forever-guides/compare/v1.2.0...v1.2.1

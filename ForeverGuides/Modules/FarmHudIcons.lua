@@ -13,7 +13,9 @@ ns.FarmHudIcons = Icons
 -- in slices of WALK_SLICE frames per tick, so it never stalls one frame, and starts again WALK_PAUSE seconds
 -- after it ended.
 local RECHECK, DISCOVER = 0.5, 2
-local WALK_SLICE, WALK_PAUSE = 150, 10
+local WALK_SLICE, WALK_PAUSE = 40, 10
+-- Milliseconds one tick may spend on the walk, so a slow frame list never causes a hitch.
+local WALK_BUDGET_MS = 0.5
 
 -- Game frames that stay: the minimap itself, its ping, the compass and the buffs and trackers that hang near the
 -- cluster. Every other frame on the minimap is hidden, the game's own buttons (tracking, mail, zoom, zone text,
@@ -83,13 +85,7 @@ end
 -- A small shown texture with a file on the minimap itself: some add-ons draw their icon there.
 local function iconTexture(t)
   local w, h = num(call(t.GetWidth, t)), num(call(t.GetHeight, t))
-  return call(t.GetTexture, t) ~= nil
-    and w ~= nil
-    and h ~= nil
-    and w > 0
-    and h > 0
-    and w < ICON_MAX
-    and h < ICON_MAX
+  return call(t.GetTexture, t) ~= nil and w ~= nil and h ~= nil and w > 0 and h > 0 and w < ICON_MAX and h < ICON_MAX
 end
 
 -- Why a frame stays as it is, or nil when it is a candidate to hide (combat is looked at separately).
@@ -157,6 +153,9 @@ end
 
 -- One frame of the walk over every frame: shown and anchored to the minimap.
 local function anchoredShown(f, rootSet, own)
+  if type(f) ~= "table" or call(f.IsShown, f) ~= true then
+    return false
+  end
   local ok, hangs = pcall(function()
     return call(f.IsShown, f) == true and reaches(f, rootSet, own, HOPS)
   end)
@@ -165,12 +164,15 @@ end
 
 local function hideFound(found, rootSet, own)
   for _, f in ipairs(found) do
-    -- One odd frame never aborts the sweep.
-    pcall(function()
-      if kept(f, rootSet, own) == nil then
-        take(f)
-      end
-    end)
+    -- A frame we hid stays with the recheck; only a shown one needs the full look.
+    if not hiddenSet[f] or call(f.IsShown, f) == true then
+      -- One odd frame never aborts the sweep.
+      pcall(function()
+        if kept(f, rootSet, own) == nil then
+          take(f)
+        end
+      end)
+    end
   end
 end
 
@@ -241,6 +243,8 @@ local function walkStep()
   local found = {}
   local f = walkCursor == false and call(enumerate) or call(enumerate, walkCursor)
   local n = 0
+  local clock = rawget(_G, "debugprofilestop")
+  local started = type(clock) == "function" and clock() or nil
   while f and n < WALK_SLICE do
     if anchoredShown(f, rootSet, own) then
       found[#found + 1] = f
@@ -248,6 +252,9 @@ local function walkStep()
     n = n + 1
     walkCursor = f
     f = call(enumerate, f)
+    if started and clock() - started > WALK_BUDGET_MS then
+      break
+    end
   end
   hideFound(found, rootSet, own)
   if not f then

@@ -186,29 +186,10 @@ local function itemName(id)
   return type(name) == "string" and name or nil
 end
 
--- The link for the chat box, nil while the item is not cached.
+-- The client's item link, nil while the item is not cached.
 local function chatLink(id)
   local _, link = call(itemApi("GetItemInfo") or rawget(_G, "GetItemInfo"), id)
-  if type(link) == "string" and link ~= "" then
-    return link
-  end
-  local name = itemName(id)
-  return name and ("[" .. name .. "]") or nil
-end
-
--- Into the open chat edit box, else opens the chat with the link in it.
-local function insertChatLink(link)
-  local util = rawget(_G, "ChatFrameUtil")
-  util = type(util) == "table" and util or {}
-  local insert = util.InsertLink or rawget(_G, "ChatEdit_InsertLink")
-  if type(insert) ~= "function" then
-    return
-  end
-  local ok, done = pcall(insert, link)
-  local open = util.OpenChat or rawget(_G, "ChatFrame_OpenChat")
-  if not (ok and done) and type(open) == "function" then
-    pcall(open, link)
-  end
+  return type(link) == "string" and link ~= "" and link or nil
 end
 
 local function preview(id)
@@ -245,10 +226,7 @@ local function onClick(btn)
     return
   end
   if down("IsShiftKeyDown") then
-    local link = chatLink(id)
-    if link then
-      insertChatLink(link)
-    end
+    ns.ItemActions.Share(id, itemName(id), true)
   elseif down("IsControlKeyDown") then
     preview(id)
   end

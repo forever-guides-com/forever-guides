@@ -165,6 +165,8 @@ local function finish(s)
   end
   session = nil
   local done, failed = s.batch.done, s.batch.failed
+  -- Every reset call, also one that reset nothing: the instance runs end with it.
+  ns.Emit("FG_INSTANCES_RESET_CALL", s.batch)
   if #failed > 0 then
     say(RL.Line(failed, L["ireset.failedHead"], L["ireset.more"], L["ireset.count"], math.huge))
   end

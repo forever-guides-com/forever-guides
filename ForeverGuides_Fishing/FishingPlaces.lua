@@ -1,11 +1,11 @@
--- Generated data, do not edit. Data as of 2026-11-25.
+-- Generated data, do not edit. Data as of 2026-12-22.
 local _, fish = ...
 if not fish.FG then
   return
 end
 fish.PlacesData = {
   v = 1,
-  build = "1.60.1.71139",
+  build = "1.60.1.71619",
   -- [area id] = { lowest skill to cast, skill without failures, English name, { fish id, chance in 1/100 percent, ... },
   --   spot { UiMap id, x, y in 1/10 percent } where the fish are caught (left out when unknown) }
   areas = {

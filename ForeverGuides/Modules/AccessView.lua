@@ -158,6 +158,12 @@ function V.List(inst)
   return type(list) == "table" and #list > 0 and list or nil
 end
 
+-- True when the instance has a quest graph (steps), also without a condition list.
+function V.HasSteps(inst)
+  local steps = Logic.Steps(R.InstanceSlug(inst))
+  return #steps > 0
+end
+
 -- Instances with access data by level then key: { key, inst, list }. `instances` replaces the
 -- instance data for tests.
 function V.Instances(instances)
@@ -332,10 +338,18 @@ function V.Create(parent)
   })
   f.note = W.Text(f, { role = "ui", color = "textSecondary", wrap = true })
   f.pool = K.RowPool(f, makeRow)
+  -- The way to the access (quest graph), at the top of the tab for an instance with steps.
+  f.graph = ns.QuestGraphView.Create(f)
+  f.graph.onChange = function()
+    if f.onChange then
+      f.onChange()
+    end
+  end
 
-  function f:SetInstance(inst, faction)
+  function f:SetInstance(inst, faction, highlight)
     self.state.inst, self.state.faction = inst, faction
     self:Refresh()
+    self.graph:SetInstance(inst, highlight)
   end
 
   function f:Refresh()
@@ -358,9 +372,9 @@ function V.Create(parent)
     self.summary:SetText(sum)
     self.summary:SetShown(sum ~= "")
     local note = ""
-    if not has then
+    if not has and not (s.inst and V.HasSteps(s.inst)) then
       note = L["access.none"]
-    elseif #rows == 0 and s.missing then
+    elseif has and #rows == 0 and s.missing then
       note = L["access.filterEmpty"]
     end
     self.note:SetText(note)
@@ -369,6 +383,12 @@ function V.Create(parent)
 
   function f:fgGridLayout(width)
     local y = 0
+    if self.graph.has then
+      self.graph:ClearAllPoints()
+      self.graph:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+      self.graph:SetWidth(width)
+      y = self.graph:fgGridLayout(width) + 8
+    end
     for _, item in ipairs({ self.summary, self.note }) do
       if item:IsShown() then
         item:ClearAllPoints()

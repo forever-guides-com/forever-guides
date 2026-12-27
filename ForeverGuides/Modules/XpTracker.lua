@@ -30,6 +30,9 @@ local STALE_SESSION = 600
 -- Longest a played answer may be older than the level-up it is taken for, in seconds.
 local ANSWER_SLACK = 30
 local MAX_QUESTS = 200
+-- Seconds between two checks for movement, a flight and the idle time.
+local ACTIVITY_TICK = 5
+local LEVELS_EVERY = 1
 
 local st = {
   ready = false,
@@ -45,6 +48,13 @@ local st = {
   direct = 0,
   -- XP a difference proved beyond the pending amounts, which late event lines may still claim.
   budget = nil,
+  -- Clock of the last sign of play (input, movement, combat, a flight) and the level history of this
+  -- character: [level] = record (XL.LevelNew), the level that is open, and the session totals the open record
+  -- has taken so far (XL.LevelSync).
+  lastActive = 0,
+  levels = {},
+  curLevel = nil,
+  mark = {},
   -- For XT.Debug: how often each event came, how each update ended.
   events = {},
   outcomes = {},
@@ -107,6 +117,11 @@ end
 local function setting(key)
   local cfg = ns.db and ns.db.settings and ns.db.settings.xpBar
   return type(cfg) == "table" and cfg[key] == true
+end
+
+local function number(key)
+  local cfg = ns.db and ns.db.settings and ns.db.settings.xpBar
+  return type(cfg) == "table" and cfg[key] or nil
 end
 
 -- Storage ---------------------------------------------------------------------------------------------------
@@ -175,8 +190,54 @@ local function sizes()
   return sizesOf(learnedTable(), last and last.level, last and last.max)
 end
 
+-- Level history ---------------------------------------------------------------------------------------------
+
+local function curRec()
+  return st.curLevel and st.levels[st.curLevel] or nil
+end
+
+-- Takes the time the session gained since the last call into the open level.
+local function syncLevel()
+  XL.LevelSync(curRec(), st.mark, st.session, now())
+end
+
+-- At most one message a second; a change inside that second goes out with the next tick.
+local function levelsChanged(flush)
+  local t = now()
+  if not flush then
+    st.levelsDirty = true
+  end
+  if st.levelsDirty and ns.Emit and t - (st.levelsSent or -math.huge) >= LEVELS_EVERY then
+    st.levelsDirty, st.levelsSent = false, t
+    ns.Emit("FG_XP_LEVELS_CHANGED")
+  end
+end
+
+local function creditLevel(field, amount)
+  local rec = curRec()
+  if rec then
+    XL.LevelAdd(rec, field, amount)
+  end
+end
+
+-- Opens the record of the level the character is on when none exists (the add-on joined half way).
+local function ensureLevel(level)
+  if not level then
+    return
+  end
+  st.curLevel = level
+  if not st.levels[level] then
+    local start = charStore().levelStart[level]
+    st.levels[level] = XL.LevelNew(level, U.now(), start, true)
+    XL.LevelPlayed(st.levels, level, start)
+  end
+end
+
 local function persist()
   local store = charStore()
+  syncLevel()
+  store.levels = st.levels
+  levelsChanged()
   if st.session then
     store.session = XL.SessionSave(st.session, now(), U.now())
   end
@@ -215,13 +276,17 @@ end
 -- Counts a difference two readings proved. What the events already counted while the base lagged is
 -- left out, the event amounts waiting for a reading are covered by it (a `partial` reading, the
 -- level-up with its XP not yet known, covers no more than it holds). Returns the name of the outcome.
-local function creditGain(gain, partial)
+local function creditGain(gain, partial, jumped)
   if gain <= 0 then
     return "zero"
   end
   local owed = math.min(st.direct, gain)
   st.direct = st.direct - owed
   XL.Record(st.session, gain - owed)
+  -- A level-up has split the gain between the levels already.
+  if not jumped then
+    creditLevel("xp", gain - owed)
+  end
   local pending = st.pending
   local covered = partial and math.min(pending.sum, gain) or pending.sum
   pending.sum = pending.sum - covered
@@ -277,9 +342,27 @@ local function reading(forced)
     learned[level] = max
   end
   local outcome = "nobase"
+  local cur = { level = level, xp = xp, max = max }
+  local jumped = last ~= nil and level > last.level
+  if jumped then
+    syncLevel()
+    st.curLevel = last.level
+    XL.LevelsAdvance(st.levels, last, cur, U.now(), sizesOf(learned, level, max))
+    st.curLevel = level
+    local from = charStore().levelStart[level]
+    XL.LevelPlayed(st.levels, level, from)
+  elseif st.curLevel ~= level then
+    -- A level the character left while the add-on did not watch: its record is closed as it stands.
+    local old = curRec()
+    if old and not old.endedAt and level > old.level then
+      syncLevel()
+      old.endedAt, old.estimated = U.now(), true
+    end
+    ensureLevel(level)
+  end
   if last and st.session then
-    local gain = XL.Gain(last, { level = level, xp = xp, max = max }, sizesOf(learned, level, max))
-    outcome = creditGain(gain, unreliable)
+    local gain = XL.Gain(last, cur, sizesOf(learned, level, max))
+    outcome = creditGain(gain, unreliable, jumped)
   elseif last then
     outcome = "nosession"
   end
@@ -424,6 +507,7 @@ local function finishLevelUp(fallback)
   local total = XL.PlayedNow(st.played, now())
   if fallback and total and not finite(starts[up.level]) then
     starts[up.level] = math.floor(total)
+    XL.LevelPlayed(st.levels, up.level, starts[up.level])
   end
   if not setting("chatLevelUp") or not ns.Notify then
     return
@@ -446,6 +530,7 @@ local function onPlayed(_, total, thisLevel)
   local start = XL.LevelStartFromPlayed(total, thisLevel)
   if level and start then
     charStore().levelStart[level] = math.floor(start)
+    XL.LevelPlayed(st.levels, level, math.floor(start))
   end
   if fresh then
     finishLevelUp(false)
@@ -591,6 +676,7 @@ settle = function()
   if rest > 0 then
     pending.sum = 0
     local counted = XL.Record(st.session, rest)
+    creditLevel("xp", rest)
     if hadBase then
       st.direct = st.direct + counted
     end
@@ -603,7 +689,12 @@ end
 -- An amount an event reports: the source sums take it, the gain waits for a reading.
 local function source(src)
   local s = st.session
-  if not st.ready or not s or XL.RecordSource(s, src) == 0 then
+  if not st.ready or not s then
+    return
+  end
+  XL.LevelSource(curRec(), src)
+  if XL.RecordSource(s, src) == 0 then
+    levelsChanged()
     return
   end
   hold(src.xp)
@@ -621,15 +712,72 @@ local function changeSession(changed)
   return changed
 end
 
-local function syncAfk()
-  if not st.session or not setting("autoPause") then
+-- Activity ---------------------------------------------------------------------------------------------------
+
+local function idleCheck()
+  local s = st.session
+  if not st.ready or not s then
     return
   end
-  local afk = flag("UnitIsAFK", "player")
+  if setting("idlePause") then
+    changeSession(XL.IdleCheck(s, now(), st.lastActive, number("idleAfter")))
+  elseif s.cause == "idle" then
+    -- The setting went off during an idle pause.
+    changeSession(XL.Resume(s, now()))
+  end
+end
+
+-- A sign of play: the idle clock starts again and an idle pause ends. A gap that already outlasted the idle
+-- time is booked first, so it counts as idle even when no check ran in between.
+local function active()
+  local t = now()
+  if t - st.lastActive >= XL.IDLE_MIN then
+    idleCheck()
+  end
+  st.lastActive = t
+  local s = st.session
+  if s and st.ready then
+    changeSession(XL.Activity(s, t))
+  end
+end
+
+local function playing()
+  return flag("IsPlayerMoving")
+    or (read("GetUnitSpeed", "player") or 0) > 0
+    or flag("UnitOnTaxi", "player")
+    or flag("InCombatLockdown")
+    or flag("UnitAffectingCombat", "player")
+end
+
+local function tick()
+  if playing() then
+    active()
+  end
+  idleCheck()
+  levelsChanged(true)
+end
+
+local function startTicker()
+  local timer = rawget(_G, "C_Timer")
+  if not st.ticker and type(timer) == "table" and type(timer.NewTicker) == "function" then
+    local ok, ticker = pcall(timer.NewTicker, ACTIVITY_TICK, tick)
+    st.ticker = ok and ticker or nil
+  end
+end
+
+local function syncAfk()
+  local s = st.session
+  if not s or not setting("autoPause") then
+    return
+  end
+  local afk, t = flag("UnitIsAFK", "player"), now()
   if afk then
-    changeSession(XL.Pause(st.session, now(), true))
-  elseif afk == false and st.session.auto then
-    changeSession(XL.Resume(st.session, now()))
+    -- The game marks a player away after five minutes without input: they leave the active time.
+    local at = setting("idlePause") and st.lastActive or t
+    changeSession(s.running and XL.PauseAt(s, t, at, "afk") or XL.ToAfk(s, t))
+  elseif afk == false and s.auto and s.cause ~= "idle" then
+    st.lastActive = t
+    changeSession(XL.Resume(s, t))
   end
 end
 
@@ -650,12 +798,23 @@ local function start()
     end
   end
   st.session = session or XL.SessionNew(t, wall)
+  -- Time offline never counts: the clock starts now, a pause for idleness from before the reload ends.
+  st.lastActive = t
+  XL.Activity(st.session, t)
+  st.levels = XL.LevelsLoad(charStore().levels)
+  for level, rec in pairs(st.levels) do
+    if not rec.endedAt and (not st.curLevel or level > st.curLevel) then
+      st.curLevel = level
+    end
+  end
   -- A reload keeps the gain between the last reading and now (only with the session it belongs to).
   st.last = session and XL.BaseLoad(charStore().last, wall) or nil
   update()
+  syncLevel()
   syncAfk()
   persist()
   requestPlayed(true)
+  startTicker()
   scheduleQuestScan()
   fire()
 end
@@ -699,6 +858,7 @@ function XT.Pause()
 end
 
 function XT.Resume()
+  st.lastActive = now()
   return st.session ~= nil and changeSession(XL.Resume(st.session, now()))
 end
 
@@ -716,6 +876,8 @@ function XT.TogglePause()
 end
 
 function XT.ResetSession()
+  syncLevel()
+  st.lastActive = now()
   st.session = XL.SessionNew(now(), U.now())
   -- Amounts still waiting belong to the old session.
   st.pending.sum, st.budget = 0, nil
@@ -727,14 +889,37 @@ function XT.SessionState()
   if not s then
     return { running = false, auto = false, active = 0, gained = 0 }
   end
+  local idle, afk = XL.ExcludedSeconds(s, t)
   return {
     running = s.running,
     auto = s.auto,
+    cause = s.cause,
+    idle = idle,
+    afk = afk,
+    pauses = s.pauses,
     active = XL.ActiveSeconds(s, t),
     gained = s.gained,
     startedAt = s.startedAt,
     xph = XL.Rate(s, t),
   }
+end
+
+-- The level history: a copy of every record, ordered by level (XL.LevelNew lists the fields).
+function XT.Levels()
+  syncLevel()
+  return XL.LevelsList(st.levels)
+end
+
+-- Sums over all levels (XL.LevelsTotals).
+function XT.Totals()
+  return XL.LevelsTotals(XT.Levels())
+end
+
+-- A copy of the record of the level the character is on, nil before the first reading.
+function XT.CurrentLevelStats()
+  syncLevel()
+  local rec = curRec()
+  return rec and XL.LevelsList({ rec })[1] or nil
 end
 
 -- Time from level `from` to level `to` out of the stored level starts: { seconds, missing, text }.
@@ -912,6 +1097,7 @@ end)
 ns.On("PLAYER_XP_UPDATE", function(event, unit)
   seen(event, unit)
   if unit == nil or unit == "player" then
+    active()
     refresh()
   end
 end)
@@ -1004,6 +1190,40 @@ end)
 ns.On("PLAYER_FLAGS_CHANGED", function(_, unit)
   if st.ready and unit == "player" then
     syncAfk()
+  end
+end)
+
+-- Signs of play. Events of other units and values the client hides are not ours.
+for _, event in ipairs({
+  "PLAYER_STARTED_MOVING",
+  "PLAYER_STOPPED_MOVING",
+  "PLAYER_REGEN_DISABLED",
+  "PLAYER_REGEN_ENABLED",
+  "PLAYER_TARGET_CHANGED",
+  "PLAYER_MOUNT_DISPLAY_CHANGED",
+  "LOOT_OPENED",
+  "QUEST_ACCEPTED",
+  "QUEST_DETAIL",
+  "GOSSIP_SHOW",
+  "MERCHANT_SHOW",
+  "TAXIMAP_OPENED",
+  "BAG_UPDATE_DELAYED",
+}) do
+  ns.On(event, active)
+end
+for _, event in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED" }) do
+  ns.On(event, function(_, unit)
+    if readable(unit) == "player" then
+      active()
+    end
+  end)
+end
+ns.On("QUEST_TURNED_IN", active)
+
+ns.On("PLAYER_DEAD", function()
+  if st.ready then
+    creditLevel("deaths", 1)
+    persist()
   end
 end)
 

@@ -283,6 +283,7 @@ S.HELPERS = {
   { "autoRelease", "party" },
   { "autoRoleCheck", "party" },
   { "autoSocial", "party" },
+  { "thanks", "party" },
   { "hideErrors", "messages" },
   { "autoSocialAcceptFriends", "invites" },
   { "autoSocialAcceptGuild", "invites" },

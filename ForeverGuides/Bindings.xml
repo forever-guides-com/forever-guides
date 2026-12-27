@@ -50,6 +50,12 @@
   <Binding name="FOREVERGUIDES_CHAT_REPLY" category="BINDING_HEADER_FOREVERGUIDES">
     ForeverGuides.KeyBindings.ChatReply()
   </Binding>
+  <Binding name="FOREVERGUIDES_FARM" category="BINDING_HEADER_FOREVERGUIDES">
+    ForeverGuides.KeyBindings.Farm()
+  </Binding>
+  <Binding name="FOREVERGUIDES_FARM_SESSION" category="BINDING_HEADER_FOREVERGUIDES">
+    ForeverGuides.KeyBindings.FarmSession()
+  </Binding>
   <Binding name="FOREVERGUIDES_WAYPOINT_NEXT" category="BINDING_HEADER_FOREVERGUIDES">
     ForeverGuides.KeyBindings.WaypointNext()
   </Binding>
@@ -59,6 +65,15 @@
   <Binding name="FOREVERGUIDES_WAYPOINT_HERE" category="BINDING_HEADER_FOREVERGUIDES">
     ForeverGuides.KeyBindings.WaypointHere()
   </Binding>
+  <Binding name="CLICK ForeverGuidesUse1:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse6:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse8:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse10:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse13:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse14:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse15:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse16:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
+  <Binding name="CLICK ForeverGuidesUse17:LeftButton" category="BINDING_HEADER_FOREVERGUIDES"></Binding>
   <Binding name="FOREVERGUIDES_CALC" category="BINDING_HEADER_FOREVERGUIDES">
     ForeverGuides.KeyBindings.Calc()
   </Binding>

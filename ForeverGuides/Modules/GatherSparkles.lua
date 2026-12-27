@@ -1289,6 +1289,14 @@ function G.Refresh()
   refresh(false)
 end
 
+-- What the soft interact target is ("ore", "herbs", "skinning", ...) or nil without one; the gear bar reads it.
+function G.TargetCategory()
+  if not unitExists() then
+    return nil
+  end
+  return (identify(false, isCreature()))
+end
+
 -- Distance to the soft target in yards (root of UnitDistanceSquared), nil where the client has no such
 -- call, hides the answer or has no target.
 local function softDistance()
